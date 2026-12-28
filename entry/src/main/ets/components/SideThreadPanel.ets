@@ -1,4 +1,4 @@
-import { FontSize, LineHeight, Radius, Sizes, Space, Weight } from '../common/Theme';
+import { FontSize, LineHeight, Opacity, Radius, Sizes, Space, Weight } from '../common/Theme';
 import { T3Client } from '../services/T3Client';
 import { ChatMessage, ThreadState } from '../protocol/Wire';
 import { parseThreadHandoff, ProjectView, threadComposerReadOnlyReason, threadView } from '../protocol/Projects';
@@ -26,10 +26,12 @@ import {
   resolveExpandedActivityBody,
   TurnWorkGroup
 } from '../protocol/ThreadItems';
+import { ChatSyncPlaceholder } from './ChatSyncPlaceholder';
 import { MarkdownMediaBlock, MarkdownView } from './MarkdownView';
 import { iconForActivityKind } from './ThreadActivity';
 import { ResolvedMarkdownMedia, toolOutputImageSource, viewedImageMarkdownSource } from '../protocol/Markdown';
 import { AppButton } from './ui/AppButton';
+import { NativeEmptyState, NativeErrorBanner } from './ui/NativeStateView';
 import { StatusBadge } from './ui/StatusBadge';
 import { TopBar } from './ui/TopBar';
 
@@ -465,6 +467,11 @@ export struct SideThreadPanel {
       .width('100%')
       .backgroundColor($r('app.color.card'))
       .borderRadius(Radius.tool)
+      .border({ width: Sizes.hairline, color: $r('app.color.border_subtle') })
+      .stateStyles({
+        normal: { .opacity(1) },
+        pressed: { .opacity(Opacity.pressed) }
+      })
       .onClick(() => this.toggleGroup(groupKey))
 
       if (this.expandedGroups[groupKey]) {
@@ -631,29 +638,20 @@ export struct SideThreadPanel {
       Scroll(this.scroller) {
         Column({ space: Space.sm }) {
           if (this.loading && this.messages.length === 0) {
-            Column({ space: Space.xs }) {
-              LoadingProgress().width(28).height(28).color($r('app.color.primary'))
-              Text('正在同步子会话…')
-                .fontSize(FontSize.callout)
-                .fontColor($r('app.color.muted'))
-            }
-            .width('100%')
-            .padding(Space.xl)
-            .alignItems(HorizontalAlign.Center)
+            ChatSyncPlaceholder({
+              ready: true,
+              statusText: '正在同步子会话…',
+              errorText: ''
+            })
           }
 
           if (this.errorText) {
-            Column({ space: Space.xs }) {
-              Text(this.errorText)
-                .fontSize(FontSize.callout)
-                .lineHeight(LineHeight.callout)
-                .fontColor($r('app.color.danger'))
-                .width('100%')
-            }
-            .width('100%')
-            .padding(Space.md)
-            .backgroundColor($r('app.color.card'))
-            .borderRadius(Radius.card)
+            NativeErrorBanner({
+              title: '同步异常',
+              message: this.errorText,
+              actionLabel: '重试',
+              onAction: () => this.startSubscription(this.messages.length > 0)
+            })
           }
 
           if (this.hasMoreHistory) {
@@ -668,18 +666,14 @@ export struct SideThreadPanel {
           }
 
           if (!this.loading && !this.errorText && this.messages.length === 0) {
-            Column() {
-              Text(this.effectiveReadOnlyReason() ? '暂无消息。' : '暂无消息，可在下方直接发消息或切到主视图继续。')
-                .fontSize(FontSize.body)
-                .lineHeight(LineHeight.body)
-                .fontColor($r('app.color.muted'))
-                .textAlign(TextAlign.Center)
-                .width('100%')
-            }
-            .padding(Space.lg)
-            .width('100%')
-            .backgroundColor($r('app.color.card'))
-            .borderRadius(Radius.card)
+            NativeEmptyState({
+              icon: $r('app.media.ui_tab_chats'),
+              title: '暂无消息',
+              subtitle: this.effectiveReadOnlyReason()
+                ? '此子会话目前还没有可显示的对话记录。'
+                : '可在下方直接发消息或切到主视图继续。',
+              compact: true
+            })
           }
 
           ForEach(this.messages, (msg: ChatMessage) => {
@@ -731,6 +725,10 @@ export struct SideThreadPanel {
               .alignItems(HorizontalAlign.Start)
               .backgroundColor(msg.role === 'user' ? $r('app.color.bubble') : $r('app.color.card'))
               .borderRadius(Radius.card)
+              .border({
+                width: msg.role === 'user' ? 0 : Sizes.hairline,
+                color: $r('app.color.border_subtle')
+              })
               if (this.workMap.afterUser[msg.id]) {
                 this.workGroupCard('afterUser:' + msg.id, this.workMap.afterUser[msg.id])
               }
@@ -751,6 +749,8 @@ export struct SideThreadPanel {
       }
       .layoutWeight(1)
       .width('100%')
+      .scrollBar(BarState.Off)
+      .edgeEffect(EdgeEffect.Spring)
       .align(Alignment.TopStart)
 
       if (this.effectiveReadOnlyReason()) {
@@ -786,6 +786,7 @@ export struct SideThreadPanel {
             .placeholderColor($r('app.color.placeholder'))
             .backgroundColor($r('app.color.card'))
             .borderRadius(Radius.button)
+            .border({ width: Sizes.hairline, color: $r('app.color.border_subtle') })
             .padding({ left: Space.sm, right: Space.sm })
             .enabled(!this.sending && this.ownerReady)
             .onChange((v: string) => { this.prompt = v; })

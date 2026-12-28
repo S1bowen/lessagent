@@ -18,7 +18,7 @@ import { MermaidView } from './MermaidView';
 import { SequenceView } from './SequenceView';
 import { ClassDiagramView } from './ClassDiagramView';
 import { StateDiagramView } from './StateDiagramView';
-import { FontSize, LineHeight, Radius, Space } from '../common/Theme';
+import { FontSize, LineHeight, Radius, Sizes, Space, Weight } from '../common/Theme';
 
 @Component
 export struct MarkdownMediaBlock {
@@ -315,11 +315,12 @@ export struct MarkdownMediaBlock {
         .width('100%')
         .padding({ left: 10, right: 10, top: 8, bottom: 8 })
         .backgroundColor($r('app.color.card'))
+        .border({ width: { top: Sizes.hairline }, color: $r('app.color.border_subtle') })
         .alignItems(VerticalAlign.Center)
       }
       .width('100%')
-      .borderRadius(10)
-      .border({ width: 1, color: $r('app.color.border') })
+      .borderRadius(Radius.button)
+      .border({ width: Sizes.hairline, color: $r('app.color.border_subtle') })
       .clip(true)
       .bindContextMenu(this.mediaContextMenu(), ResponseType.LongPress)
     } else if (this.resolvedUrl) {
@@ -350,48 +351,63 @@ export struct MarkdownMediaBlock {
       }
       .width('100%')
       .backgroundColor($r('app.color.card'))
-      .borderRadius(10)
-      .border({ width: 1, color: $r('app.color.border') })
+      .borderRadius(Radius.button)
+      .border({ width: Sizes.hairline, color: $r('app.color.border_subtle') })
       .clip(true)
       .onClick(() => this.onOpenImage(this.source))
       .bindContextMenu(this.mediaContextMenu(), ResponseType.LongPress)
     } else if (this.loading) {
-      Row({ space: 8 }) {
-        LoadingProgress().width(16).height(16).color($r('app.color.muted'))
-        Text(this.alt ? '正在加载' + this.mediaTypeLabel() + '：' + this.alt : '正在加载' + this.mediaTypeLabel() + '…')
-          .fontSize(13)
-          .fontColor($r('app.color.muted'))
-          .layoutWeight(1)
-          .maxLines(2)
-          .textOverflow({ overflow: TextOverflow.Ellipsis })
+      Column({ space: Space.xs }) {
+        Row({ space: 6 }) {
+          LoadingProgress()
+            .width(14)
+            .height(14)
+            .color($r('app.color.muted'))
+          Text(this.alt ? '正在加载' + this.mediaTypeLabel() + '：' + this.alt : '正在加载' + this.mediaTypeLabel() + '…')
+            .fontSize(FontSize.caption)
+            .lineHeight(LineHeight.caption)
+            .fontWeight(Weight.medium)
+            .fontColor($r('app.color.muted'))
+            .constraintSize({ maxWidth: 260 })
+            .maxLines(1)
+            .textOverflow({ overflow: TextOverflow.Ellipsis })
+        }
+        .padding({ left: 10, right: 12, top: 5, bottom: 5 })
+        .backgroundColor($r('app.color.control'))
+        .borderRadius(Radius.full)
+        .alignItems(VerticalAlign.Center)
       }
-      .padding(10)
       .width('100%')
-      .backgroundColor($r('app.color.bubble'))
-      .borderRadius(10)
-      .alignItems(VerticalAlign.Center)
+      .padding({ left: Space.sm, right: Space.sm, top: Space.md, bottom: Space.md })
+      .backgroundColor($r('app.color.card'))
+      .borderRadius(Radius.button)
+      .border({ width: Sizes.hairline, color: $r('app.color.border_subtle') })
+      .alignItems(HorizontalAlign.Center)
     } else if (this.loadFailed) {
       Row({ space: 8 }) {
         Column({ space: 2 }) {
           Text(this.alt || this.source)
-            .fontSize(13)
+            .fontSize(FontSize.callout)
+            .lineHeight(LineHeight.callout)
             .fontColor($r('app.color.primary_text'))
             .maxLines(2)
             .textOverflow({ overflow: TextOverflow.Ellipsis })
           if (this.errorText) {
             Text(this.errorText)
-              .fontSize(12)
+              .fontSize(FontSize.caption)
+              .lineHeight(LineHeight.caption)
               .fontColor($r('app.color.muted'))
               .maxLines(2)
               .textOverflow({ overflow: TextOverflow.Ellipsis })
           }
         }.layoutWeight(1).alignItems(HorizontalAlign.Start)
         if ((this.resolveMedia && this.isEnvironmentSource()) || this.downloadLocalMedia) {
-          Button('重试', { type: ButtonType.Normal })
-            .fontSize(12)
+          Button('重试', { type: ButtonType.Normal, stateEffect: true })
+            .fontSize(FontSize.caption)
+            .fontWeight(Weight.medium)
             .fontColor($r('app.color.primary_text'))
-            .backgroundColor($r('app.color.card'))
-            .borderRadius(8)
+            .backgroundColor($r('app.color.control'))
+            .borderRadius(Radius.badge)
             .constraintSize({ minHeight: 32 })
             .padding({ left: 10, right: 10 })
             .onClick(() => {
@@ -405,19 +421,38 @@ export struct MarkdownMediaBlock {
             })
         }
       }
-      .padding(10)
+      .padding({ left: 12, right: 12, top: 10, bottom: 10 })
       .width('100%')
-      .backgroundColor($r('app.color.bubble'))
-      .borderRadius(10)
+      .backgroundColor($r('app.color.card'))
+      .borderRadius(Radius.button)
+      .border({ width: Sizes.hairline, color: $r('app.color.border_subtle') })
       .alignItems(VerticalAlign.Center)
       .onClick(() => this.onOpenImage(this.source))
     } else {
       Row({ space: 8 }) {
-        Text(this.mediaTypeLabel()).fontSize(12).fontColor($r('app.color.muted'))
-        Text(this.alt || this.source).fontSize(13).fontColor($r('app.color.primary_text'))
-          .layoutWeight(1).maxLines(2).textOverflow({ overflow: TextOverflow.Ellipsis })
-      }.padding(10).width('100%').backgroundColor($r('app.color.bubble')).borderRadius(10)
-        .onClick(() => this.onOpenImage(this.source))
+        Text(this.mediaTypeLabel())
+          .fontSize(FontSize.badge)
+          .lineHeight(LineHeight.badge)
+          .fontWeight(Weight.medium)
+          .fontColor($r('app.color.muted'))
+          .backgroundColor($r('app.color.control'))
+          .borderRadius(Radius.badge)
+          .padding({ left: 6, right: 6, top: 2, bottom: 2 })
+        Text(this.alt || this.source)
+          .fontSize(FontSize.callout)
+          .lineHeight(LineHeight.callout)
+          .fontColor($r('app.color.primary_text'))
+          .layoutWeight(1)
+          .maxLines(2)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
+      }
+      .padding({ left: 12, right: 12, top: 10, bottom: 10 })
+      .width('100%')
+      .backgroundColor($r('app.color.card'))
+      .borderRadius(Radius.button)
+      .border({ width: Sizes.hairline, color: $r('app.color.border_subtle') })
+      .alignItems(VerticalAlign.Center)
+      .onClick(() => this.onOpenImage(this.source))
     }
   }
 }
@@ -481,6 +516,57 @@ export struct MarkdownView {
     if (kind === 'comment') return $r('app.color.muted');
     if (kind === 'number') return $r('app.color.diff_del_ink');
     return $r('app.color.ink');
+  }
+
+  private codeBadgeLabel(language: string): string {
+    const clean = (language || '').trim().toUpperCase();
+    if (!clean) return 'CODE';
+    return clean.length > 14 ? clean.slice(0, 14) : clean;
+  }
+
+  @Builder
+  blockHeaderBadge(label: string) {
+    Text(label)
+      .fontSize(10)
+      .lineHeight('14fp')
+      .fontWeight(Weight.semibold)
+      .fontColor($r('app.color.muted'))
+      .backgroundColor($r('app.color.control'))
+      .borderRadius(5)
+      .padding({ left: 6, right: 6, top: 2, bottom: 2 })
+      .maxLines(1)
+      .textOverflow({ overflow: TextOverflow.Ellipsis })
+  }
+
+  @Builder
+  blockHeaderAction(label: string, onTap: () => void) {
+    Button({ type: ButtonType.Normal, stateEffect: true }) {
+      Text(label)
+        .fontSize(FontSize.badge)
+        .lineHeight(LineHeight.badge)
+        .fontWeight(Weight.medium)
+        .fontColor($r('app.color.muted'))
+        .maxLines(1)
+    }
+    .backgroundColor($r('app.color.control'))
+    .borderRadius(Radius.badge)
+    .constraintSize({ minHeight: 26 })
+    .padding({ left: 8, right: 8, top: 4, bottom: 4 })
+    .onClick(() => onTap())
+  }
+
+  @Builder
+  diagramHeader(badgeLabel: string, sourceText: string) {
+    Row({ space: 6 }) {
+      this.blockHeaderBadge(badgeLabel)
+      Blank()
+      this.blockHeaderAction('复制', () => this.onCopy(sourceText))
+    }
+    .width('100%')
+    .padding({ left: 10, right: 8, top: 6, bottom: 6 })
+    .backgroundColor($r('app.color.group'))
+    .border({ width: { bottom: Sizes.hairline }, color: $r('app.color.border_subtle') })
+    .alignItems(VerticalAlign.Center)
   }
 
   private imageSpans(spans: InlineSpan[]): InlineSpan[] {
@@ -628,38 +714,69 @@ export struct MarkdownView {
         Row() {
           ForEach(block.header, (cell: string, index: number) => {
             Column() {
-              this.inline(inlineSpans(cell), 13, 19, $r('app.color.ink'), FontWeight.Medium, this.cellAlign(block, index))
-            }.width(this.tableColumnWidth(block, index)).padding(8)
-              .alignItems(this.cellHorizontalAlign(block, index))
+              this.inline(inlineSpans(cell), FontSize.callout, 19, $r('app.color.ink'), FontWeight.Medium, this.cellAlign(block, index))
+            }
+            .width(this.tableColumnWidth(block, index))
+            .padding({ left: 10, right: 10, top: 8, bottom: 8 })
+            .alignItems(this.cellHorizontalAlign(block, index))
+            .border({
+              width: { left: index === 0 ? 0 : Sizes.hairline },
+              color: $r('app.color.border_subtle')
+            })
           }, (cell: string, index: number) => 'h' + index + ':' + cell)
-        }.alignItems(VerticalAlign.Top).backgroundColor($r('app.color.bubble'))
+        }
+        .alignItems(VerticalAlign.Top)
+        .backgroundColor($r('app.color.group'))
+
         ForEach(block.rows, (row: string[], rowIndex: number) => {
           Row() {
             ForEach(row, (cell: string, index: number) => {
               Column() {
-                this.inline(inlineSpans(cell), 13, 19, $r('app.color.ink'), FontWeight.Normal, this.cellAlign(block, index))
-              }.width(this.tableColumnWidth(block, index)).padding(8)
-                .alignItems(this.cellHorizontalAlign(block, index))
+                this.inline(inlineSpans(cell), FontSize.callout, 19, $r('app.color.ink'), FontWeight.Normal, this.cellAlign(block, index))
+              }
+              .width(this.tableColumnWidth(block, index))
+              .padding({ left: 10, right: 10, top: 8, bottom: 8 })
+              .alignItems(this.cellHorizontalAlign(block, index))
+              .border({
+                width: { left: index === 0 ? 0 : Sizes.hairline },
+                color: $r('app.color.border_subtle')
+              })
             }, (cell: string, index: number) => 'c' + rowIndex + '-' + index + ':' + cell)
-          }.alignItems(VerticalAlign.Top).border({ width: { top: 1 }, color: $r('app.color.border') })
+          }
+          .alignItems(VerticalAlign.Top)
+          .backgroundColor(rowIndex % 2 === 1 ? $r('app.color.group') : $r('app.color.screen'))
+          .border({ width: { top: Sizes.hairline }, color: $r('app.color.border_subtle') })
         }, (row: string[], rowIndex: number) => 'r' + rowIndex + ':' + row.join('|'))
-      }.alignItems(HorizontalAlign.Start).border({ width: 1, color: $r('app.color.border') }).borderRadius(10)
-    }.scrollable(ScrollDirection.Horizontal).align(Alignment.Start).width('100%')
+      }
+      .alignItems(HorizontalAlign.Start)
+      .backgroundColor($r('app.color.screen'))
+      .border({ width: Sizes.hairline, color: $r('app.color.border_subtle') })
+      .borderRadius(Radius.button)
+      .clip(true)
+    }
+    .scrollable(ScrollDirection.Horizontal)
+    .scrollBar(BarState.Off)
+    .align(Alignment.Start)
+    .width('100%')
   }
 
   @Builder
   codeBlock(block: MarkdownBlock, key: string) {
-    Column({ space: Space.xxs }) {
-      Row({ space: Space.xs }) {
-        Text(block.language || '代码').fontSize(FontSize.caption).fontColor($r('app.color.muted'))
+    Column({ space: 0 }) {
+      Row({ space: 6 }) {
+        this.blockHeaderBadge(this.codeBadgeLabel(block.language))
         Blank()
-        Button(this.wrapCode[key] ? '不换行' : '换行').backgroundColor(Color.Transparent).fontColor($r('app.color.muted'))
-          .fontSize(FontSize.caption).constraintSize({ minHeight: 36 }).padding({ left: Space.xs, right: Space.xs })
-          .onClick(() => { this.wrapCode[key] = !this.wrapCode[key]; })
-        Button('复制').backgroundColor(Color.Transparent).fontColor($r('app.color.muted'))
-          .fontSize(FontSize.caption).constraintSize({ minHeight: 36 }).padding({ left: Space.xs, right: 0 })
-          .onClick(() => this.onCopy(block.text))
-      }.width('100%')
+        this.blockHeaderAction(this.wrapCode[key] ? '不换行' : '换行', () => {
+          this.wrapCode[key] = !this.wrapCode[key];
+        })
+        this.blockHeaderAction('复制', () => this.onCopy(block.text))
+      }
+      .width('100%')
+      .padding({ left: 10, right: 8, top: 6, bottom: 6 })
+      .backgroundColor($r('app.color.group'))
+      .border({ width: { bottom: Sizes.hairline }, color: $r('app.color.border_subtle') })
+      .alignItems(VerticalAlign.Center)
+
       if (this.wrapCode[key]) {
         Column({ space: 0 }) {
           ForEach(codeTokens(block.text, block.language), (tokens: CodeToken[], lineIndex: number) => {
@@ -667,10 +784,18 @@ export struct MarkdownView {
               ForEach(tokens, (token: CodeToken, tokenIndex: number) => {
                 Span(token.text).fontColor(this.tokenColor(token.kind))
               }, (token: CodeToken, tokenIndex: number) => tokenIndex + ':' + token.kind)
-            }.fontFamily('monospace').fontSize(FontSize.mono).lineHeight(LineHeight.mono).width('100%')
-              .copyOption(this.selectable ? CopyOptions.LocalDevice : CopyOptions.None)
+            }
+            .fontFamily('monospace')
+            .fontSize(FontSize.mono)
+            .lineHeight(LineHeight.mono)
+            .width('100%')
+            .copyOption(this.selectable ? CopyOptions.LocalDevice : CopyOptions.None)
           }, (tokens: CodeToken[], lineIndex: number) => String(lineIndex))
-        }.width('100%').alignItems(HorizontalAlign.Start)
+        }
+        .width('100%')
+        .padding({ left: 12, right: 12, top: 10, bottom: 10 })
+        .alignItems(HorizontalAlign.Start)
+        .backgroundColor($r('app.color.screen'))
       } else {
         Scroll() {
           Column({ space: 0 }) {
@@ -679,78 +804,125 @@ export struct MarkdownView {
                 ForEach(tokens, (token: CodeToken, tokenIndex: number) => {
                   Span(token.text).fontColor(this.tokenColor(token.kind))
                 }, (token: CodeToken, tokenIndex: number) => tokenIndex + ':' + token.kind)
-              }.fontFamily('monospace').fontSize(FontSize.mono).lineHeight(LineHeight.mono).constraintSize({ minHeight: LineHeight.mono })
-                .copyOption(this.selectable ? CopyOptions.LocalDevice : CopyOptions.None)
+              }
+              .fontFamily('monospace')
+              .fontSize(FontSize.mono)
+              .lineHeight(LineHeight.mono)
+              .constraintSize({ minHeight: LineHeight.mono })
+              .copyOption(this.selectable ? CopyOptions.LocalDevice : CopyOptions.None)
             }, (tokens: CodeToken[], lineIndex: number) => String(lineIndex))
-          }.alignItems(HorizontalAlign.Start)
-        }.scrollable(ScrollDirection.Horizontal).align(Alignment.Start).width('100%')
+          }
+          .padding({ left: 12, right: 12, top: 10, bottom: 10 })
+          .alignItems(HorizontalAlign.Start)
+        }
+        .scrollable(ScrollDirection.Horizontal)
+        .scrollBar(BarState.Off)
+        .align(Alignment.TopStart)
+        .width('100%')
+        .backgroundColor($r('app.color.screen'))
       }
-    }.width('100%').padding({ left: Space.sm, right: Space.sm, top: Space.xs, bottom: Space.sm })
-      .backgroundColor($r('app.color.card')).borderRadius(Radius.tool).border({ width: 1, color: $r('app.color.border') })
+    }
+    .width('100%')
+    .backgroundColor($r('app.color.screen'))
+    .borderRadius(Radius.button)
+    .clip(true)
+    .border({ width: Sizes.hairline, color: $r('app.color.border_subtle') })
   }
 
   @Builder
   mermaidBlock(block: MarkdownBlock) {
-    Column({ space: Space.xxs }) {
-      Row() {
-        Text('mermaid').fontSize(FontSize.caption).fontColor($r('app.color.muted'))
-        Blank()
-        Button('复制').backgroundColor(Color.Transparent).fontColor($r('app.color.muted')).fontSize(FontSize.caption)
-          .constraintSize({ minHeight: 36 }).padding({ left: Space.xs, right: 0 }).onClick(() => this.onCopy(block.text))
-      }.width('100%')
+    Column({ space: 0 }) {
+      this.diagramHeader('MERMAID', block.text)
       Scroll() {
-        MermaidView({ source: block.text })
-      }.scrollable(ScrollDirection.Horizontal).align(Alignment.Start).width('100%')
-    }.width('100%').padding(Space.sm).backgroundColor($r('app.color.card')).borderRadius(Radius.tool)
-      .border({ width: 1, color: $r('app.color.border') })
+        Column() {
+          MermaidView({ source: block.text })
+        }
+        .padding({ left: 12, right: 12, top: 10, bottom: 10 })
+        .alignItems(HorizontalAlign.Start)
+      }
+      .scrollable(ScrollDirection.Horizontal)
+      .scrollBar(BarState.Off)
+      .align(Alignment.TopStart)
+      .width('100%')
+      .backgroundColor($r('app.color.screen'))
+    }
+    .width('100%')
+    .backgroundColor($r('app.color.screen'))
+    .borderRadius(Radius.button)
+    .clip(true)
+    .border({ width: Sizes.hairline, color: $r('app.color.border_subtle') })
   }
 
   @Builder
   sequenceBlock(block: MarkdownBlock) {
-    Column({ space: Space.xxs }) {
-      Row() {
-        Text('mermaid').fontSize(FontSize.caption).fontColor($r('app.color.muted'))
-        Blank()
-        Button('复制').backgroundColor(Color.Transparent).fontColor($r('app.color.muted')).fontSize(FontSize.caption)
-          .constraintSize({ minHeight: 36 }).padding({ left: Space.xs, right: 0 }).onClick(() => this.onCopy(block.text))
-      }.width('100%')
+    Column({ space: 0 }) {
+      this.diagramHeader('SEQUENCE', block.text)
       Scroll() {
-        SequenceView({ source: block.text })
-      }.scrollable(ScrollDirection.Horizontal).align(Alignment.Start).width('100%')
-    }.width('100%').padding(Space.sm).backgroundColor($r('app.color.card')).borderRadius(Radius.tool)
-      .border({ width: 1, color: $r('app.color.border') })
+        Column() {
+          SequenceView({ source: block.text })
+        }
+        .padding({ left: 12, right: 12, top: 10, bottom: 10 })
+        .alignItems(HorizontalAlign.Start)
+      }
+      .scrollable(ScrollDirection.Horizontal)
+      .scrollBar(BarState.Off)
+      .align(Alignment.TopStart)
+      .width('100%')
+      .backgroundColor($r('app.color.screen'))
+    }
+    .width('100%')
+    .backgroundColor($r('app.color.screen'))
+    .borderRadius(Radius.button)
+    .clip(true)
+    .border({ width: Sizes.hairline, color: $r('app.color.border_subtle') })
   }
 
   @Builder
   classBlock(block: MarkdownBlock) {
-    Column({ space: Space.xxs }) {
-      Row() {
-        Text('mermaid').fontSize(FontSize.caption).fontColor($r('app.color.muted'))
-        Blank()
-        Button('复制').backgroundColor(Color.Transparent).fontColor($r('app.color.muted')).fontSize(FontSize.caption)
-          .constraintSize({ minHeight: 36 }).padding({ left: Space.xs, right: 0 }).onClick(() => this.onCopy(block.text))
-      }.width('100%')
+    Column({ space: 0 }) {
+      this.diagramHeader('CLASS', block.text)
       Scroll() {
-        ClassDiagramView({ source: block.text })
-      }.scrollable(ScrollDirection.Horizontal).align(Alignment.Start).width('100%')
-    }.width('100%').padding(Space.sm).backgroundColor($r('app.color.card')).borderRadius(Radius.tool)
-      .border({ width: 1, color: $r('app.color.border') })
+        Column() {
+          ClassDiagramView({ source: block.text })
+        }
+        .padding({ left: 12, right: 12, top: 10, bottom: 10 })
+        .alignItems(HorizontalAlign.Start)
+      }
+      .scrollable(ScrollDirection.Horizontal)
+      .scrollBar(BarState.Off)
+      .align(Alignment.TopStart)
+      .width('100%')
+      .backgroundColor($r('app.color.screen'))
+    }
+    .width('100%')
+    .backgroundColor($r('app.color.screen'))
+    .borderRadius(Radius.button)
+    .clip(true)
+    .border({ width: Sizes.hairline, color: $r('app.color.border_subtle') })
   }
 
   @Builder
   stateBlock(block: MarkdownBlock) {
-    Column({ space: Space.xxs }) {
-      Row() {
-        Text('mermaid').fontSize(FontSize.caption).fontColor($r('app.color.muted'))
-        Blank()
-        Button('复制').backgroundColor(Color.Transparent).fontColor($r('app.color.muted')).fontSize(FontSize.caption)
-          .constraintSize({ minHeight: 36 }).padding({ left: Space.xs, right: 0 }).onClick(() => this.onCopy(block.text))
-      }.width('100%')
+    Column({ space: 0 }) {
+      this.diagramHeader('STATE', block.text)
       Scroll() {
-        StateDiagramView({ source: block.text })
-      }.scrollable(ScrollDirection.Horizontal).align(Alignment.Start).width('100%')
-    }.width('100%').padding(Space.sm).backgroundColor($r('app.color.card')).borderRadius(Radius.tool)
-      .border({ width: 1, color: $r('app.color.border') })
+        Column() {
+          StateDiagramView({ source: block.text })
+        }
+        .padding({ left: 12, right: 12, top: 10, bottom: 10 })
+        .alignItems(HorizontalAlign.Start)
+      }
+      .scrollable(ScrollDirection.Horizontal)
+      .scrollBar(BarState.Off)
+      .align(Alignment.TopStart)
+      .width('100%')
+      .backgroundColor($r('app.color.screen'))
+    }
+    .width('100%')
+    .backgroundColor($r('app.color.screen'))
+    .borderRadius(Radius.button)
+    .clip(true)
+    .border({ width: Sizes.hairline, color: $r('app.color.border_subtle') })
   }
 
   @Builder
@@ -779,7 +951,12 @@ export struct MarkdownView {
           downloadLocalMedia: this.downloadLocalMedia
         })
       }
-    }.width('100%').padding(10).border({ width: 1, color: $r('app.color.border') }).borderRadius(10)
+    }
+    .width('100%')
+    .padding({ left: 12, right: 12, top: 8, bottom: 8 })
+    .backgroundColor($r('app.color.card'))
+    .border({ width: Sizes.hairline, color: $r('app.color.border_subtle') })
+    .borderRadius(Radius.button)
   }
 
   @Builder
@@ -816,10 +993,16 @@ export struct MarkdownView {
       Scroll() {
         Text(mathText(block.text)).fontFamily('monospace').fontSize(FontSize.body).padding(Space.sm)
           .copyOption(this.selectable ? CopyOptions.LocalDevice : CopyOptions.None)
-      }.scrollable(ScrollDirection.Horizontal).align(Alignment.Start).width('100%')
-        .backgroundColor($r('app.color.card')).borderRadius(Radius.tool).border({ width: 1, color: $r('app.color.border') })
+      }
+      .scrollable(ScrollDirection.Horizontal)
+      .scrollBar(BarState.Off)
+      .align(Alignment.Start)
+      .width('100%')
+      .backgroundColor($r('app.color.screen'))
+      .borderRadius(Radius.button)
+      .border({ width: Sizes.hairline, color: $r('app.color.border_subtle') })
     } else if (block.kind === 'hr') {
-      Divider().color($r('app.color.border')).width('100%')
+      Divider().strokeWidth(Sizes.hairline).color($r('app.color.border_subtle')).width('100%')
     } else if (block.kind === 'image') {
       MarkdownMediaBlock({
         source: block.url,

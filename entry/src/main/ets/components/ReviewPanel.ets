@@ -2,6 +2,7 @@ import { TopBar } from './ui/TopBar';
 import { GroupCard } from './ui/GroupCard';
 import { AppButton } from './ui/AppButton';
 import { StatusBadge } from './ui/StatusBadge';
+import { NativeEmptyState, NativeErrorBanner, NativeLoadingSkeleton } from './ui/NativeStateView';
 import { FontSize, LineHeight, Radius, Sizes, Space, Weight } from '../common/Theme';
 import { T3Client } from '../services/T3Client';
 import { setPullRequestHideTestFiles } from '../services/WorkspacePrefs';
@@ -882,13 +883,18 @@ export struct ReviewPanel {
   @Builder
   controls() {
     Column({ space: Space.xs }) {
-      Row({ space: 2 }) {
-        Button('工作区')
+      Row({ space: 3 }) {
+        Button('工作区', { type: ButtonType.Normal, stateEffect: true })
           .fontSize(FontSize.callout)
-          .fontWeight(this.mode === 'working-tree' ? Weight.medium : Weight.regular)
+          .fontWeight(this.mode === 'working-tree' ? Weight.semibold : Weight.regular)
           .fontColor(this.mode === 'working-tree' ? $r('app.color.ink') : $r('app.color.muted'))
           .backgroundColor(this.mode === 'working-tree' ? $r('app.color.card') : Color.Transparent)
-          .borderRadius(7).layoutWeight(1).constraintSize({ minHeight: 34 })
+          .border({
+            width: Sizes.hairline,
+            color: this.mode === 'working-tree' ? $r('app.color.border_subtle') : Color.Transparent,
+            radius: Radius.tool - 2
+          })
+          .borderRadius(Radius.tool - 2).layoutWeight(1).constraintSize({ minHeight: 34 })
           .onClick(() => {
             if (this.mode !== 'working-tree') {
               this.mode = 'working-tree';
@@ -897,12 +903,17 @@ export struct ReviewPanel {
             }
             void this.load();
           })
-        Button('分支范围')
+        Button('分支范围', { type: ButtonType.Normal, stateEffect: true })
           .fontSize(FontSize.callout)
-          .fontWeight(this.mode === 'branch-range' ? Weight.medium : Weight.regular)
+          .fontWeight(this.mode === 'branch-range' ? Weight.semibold : Weight.regular)
           .fontColor(this.mode === 'branch-range' ? $r('app.color.ink') : $r('app.color.muted'))
           .backgroundColor(this.mode === 'branch-range' ? $r('app.color.card') : Color.Transparent)
-          .borderRadius(7).layoutWeight(1).constraintSize({ minHeight: 34 })
+          .border({
+            width: Sizes.hairline,
+            color: this.mode === 'branch-range' ? $r('app.color.border_subtle') : Color.Transparent,
+            radius: Radius.tool - 2
+          })
+          .borderRadius(Radius.tool - 2).layoutWeight(1).constraintSize({ minHeight: 34 })
           .onClick(() => {
             if (this.mode !== 'branch-range') {
               this.mode = 'branch-range';
@@ -910,8 +921,8 @@ export struct ReviewPanel {
               this.activeTargetKey = this.currentTargetKey();
             }
           })
-      }.width('100%').padding(2).backgroundColor($r('app.color.group'))
-        .border({ width: Sizes.hairline, color: $r('app.color.border') }).borderRadius(9)
+      }.width('100%').padding(3).backgroundColor($r('app.color.control'))
+        .border({ width: Sizes.hairline, color: $r('app.color.border_subtle') }).borderRadius(Radius.tool)
 
       if (this.mode === 'branch-range') {
         Row() {
@@ -922,18 +933,23 @@ export struct ReviewPanel {
             .onSubmit(() => { void this.load(); })
         }.width('100%').padding({ left: Space.sm, right: Space.sm })
           .backgroundColor($r('app.color.card')).borderRadius(Radius.button)
+          .border({ width: Sizes.hairline, color: $r('app.color.border_subtle') })
       }
 
       if (this.isMultiRepo() && this.repoGroups.length > 1) {
         Scroll() {
           Row({ space: Space.xs }) {
-            Button('全部仓库（' + this.repoGroups.length + '）', { type: ButtonType.Normal })
+            Button('全部仓库（' + this.repoGroups.length + '）', { type: ButtonType.Normal, stateEffect: true })
               .fontSize(FontSize.caption)
               .fontWeight(!this.selectedRepoKey ? Weight.semibold : Weight.medium)
               .constraintSize({ minHeight: 32 }).padding({ left: Space.sm, right: Space.sm })
               .backgroundColor(!this.selectedRepoKey ? $r('app.color.info_bg') : $r('app.color.card'))
               .fontColor(!this.selectedRepoKey ? $r('app.color.primary_text') : $r('app.color.ink'))
-              .border({ width: Sizes.hairline, color: !this.selectedRepoKey ? $r('app.color.primary') : Color.Transparent, radius: Radius.tool })
+              .border({
+                width: Sizes.hairline,
+                color: !this.selectedRepoKey ? $r('app.color.primary') : $r('app.color.border_subtle'),
+                radius: Radius.tool
+              })
               .borderRadius(Radius.tool)
               .onClick(() => {
                 if (this.selectedRepoKey !== '') {
@@ -943,7 +959,7 @@ export struct ReviewPanel {
                 }
               })
             ForEach(this.repoGroups, (group: RepoReviewGroup) => {
-              Button(group.name + ' · ' + group.files.length, { type: ButtonType.Normal })
+              Button(group.name + ' · ' + group.files.length, { type: ButtonType.Normal, stateEffect: true })
                 .fontSize(FontSize.caption)
                 .fontWeight(this.selectedRepoKey === group.key ? Weight.semibold : Weight.medium)
                 .constraintSize({ minHeight: 32 }).padding({ left: Space.sm, right: Space.sm })
@@ -951,7 +967,7 @@ export struct ReviewPanel {
                 .fontColor(this.selectedRepoKey === group.key ? $r('app.color.primary_text') : $r('app.color.ink'))
                 .border({
                   width: Sizes.hairline,
-                  color: this.selectedRepoKey === group.key ? $r('app.color.primary') : Color.Transparent,
+                  color: this.selectedRepoKey === group.key ? $r('app.color.primary') : $r('app.color.border_subtle'),
                   radius: Radius.tool
                 })
                 .borderRadius(Radius.tool)
@@ -964,33 +980,43 @@ export struct ReviewPanel {
                 })
             }, (group: RepoReviewGroup) => group.key + ':' + group.files.length + ':' + (this.selectedRepoKey === group.key ? '1' : '0'))
           }
-        }.scrollable(ScrollDirection.Horizontal).width('100%').align(Alignment.Start)
+        }.scrollable(ScrollDirection.Horizontal).scrollBar(BarState.Off)
+          .edgeEffect(EdgeEffect.Spring).width('100%').align(Alignment.Start)
       } else if (!this.isMultiRepo() && this.sources.length > 1) {
         Scroll() {
           Row({ space: Space.xs }) {
             ForEach(this.sources, (source: ReviewSource, index: number) => {
-              Button(source.title, { type: ButtonType.Normal })
+              Button(source.title, { type: ButtonType.Normal, stateEffect: true })
                 .fontSize(FontSize.caption)
                 .fontWeight(index === this.sourceIndex ? Weight.semibold : Weight.medium)
                 .constraintSize({ minHeight: 32 }).padding({ left: Space.sm, right: Space.sm })
                 .backgroundColor(index === this.sourceIndex ? $r('app.color.info_bg') : $r('app.color.card'))
                 .fontColor(index === this.sourceIndex ? $r('app.color.primary_text') : $r('app.color.ink'))
-                .border({ width: Sizes.hairline, color: index === this.sourceIndex ? $r('app.color.primary') : Color.Transparent, radius: Radius.tool })
+                .border({
+                  width: Sizes.hairline,
+                  color: index === this.sourceIndex ? $r('app.color.primary') : $r('app.color.border_subtle'),
+                  radius: Radius.tool
+                })
                 .borderRadius(Radius.tool)
                 .onClick(() => this.selectSource(index))
             }, (source: ReviewSource) => source.id)
           }
-        }.scrollable(ScrollDirection.Horizontal).width('100%').align(Alignment.Start)
+        }.scrollable(ScrollDirection.Horizontal).scrollBar(BarState.Off)
+          .edgeEffect(EdgeEffect.Spring).width('100%').align(Alignment.Start)
       }
 
       Row({ space: Space.xs }) {
-        Button(this.hideTestFiles ? '✓ 隐藏测试文件' : '隐藏测试文件', { type: ButtonType.Normal })
+        Button(this.hideTestFiles ? '✓ 隐藏测试文件' : '隐藏测试文件', { type: ButtonType.Normal, stateEffect: true })
           .fontSize(FontSize.caption)
           .fontWeight(this.hideTestFiles ? Weight.semibold : Weight.medium)
           .constraintSize({ minHeight: 32 }).padding({ left: Space.sm, right: Space.sm })
           .backgroundColor(this.hideTestFiles ? $r('app.color.info_bg') : $r('app.color.card'))
           .fontColor(this.hideTestFiles ? $r('app.color.primary_text') : $r('app.color.ink'))
-          .border({ width: Sizes.hairline, color: this.hideTestFiles ? $r('app.color.primary') : $r('app.color.border'), radius: Radius.tool })
+          .border({
+            width: Sizes.hairline,
+            color: this.hideTestFiles ? $r('app.color.primary') : $r('app.color.border_subtle'),
+            radius: Radius.tool
+          })
           .borderRadius(Radius.tool)
           .accessibilityText(this.hideTestFiles ? '取消隐藏测试文件' : '隐藏测试文件')
           .onClick(() => { this.updateHideTestFiles(!this.hideTestFiles); })
@@ -1042,36 +1068,51 @@ export struct ReviewPanel {
   @Builder
   fileList() {
     Column({ space: Space.xs }) {
-      if (this.loading) {
-        GroupCard() {
-          Text('正在读取 Diff…').fontSize(FontSize.callout).fontColor($r('app.color.muted')).width('100%').padding(Space.md)
-        }
+      if (this.loading && this.totalFileCount() === 0) {
+        NativeLoadingSkeleton({ variant: 'diff', label: '正在读取变更 Diff…', rows: 4 })
       } else if (this.error && this.totalFileCount() === 0) {
-        GroupCard() {
-          Text(this.error).fontSize(FontSize.callout).fontColor($r('app.color.danger')).width('100%').padding(Space.md)
-        }
+        NativeErrorBanner({
+          title: '无法读取变更 Diff',
+          message: this.error,
+          actionLabel: '重试',
+          onAction: () => { void this.load(); }
+        })
       } else if (this.totalFileCount() === 0) {
-        GroupCard() {
-          Text(this.mode === 'working-tree' ? '工作区没有改动' : '没有可显示的差异')
-            .fontSize(FontSize.callout).fontColor($r('app.color.muted')).width('100%')
-            .textAlign(TextAlign.Center).padding(Space.lg)
-        }
+        NativeEmptyState({
+          icon: $r('app.media.ui_tool_file'),
+          title: this.mode === 'working-tree' ? '工作区没有改动' : '没有可显示的差异',
+          subtitle: this.mode === 'working-tree'
+            ? '当前工作区与最近提交一致，有改动后可在此逐行审阅并添加评论。'
+            : '当前分支与目标基线之间没有文件差异，可调整对比分支或刷新重试。',
+          actionLabel: '刷新',
+          actionKind: 'secondary',
+          onAction: () => { void this.load(); }
+        })
       } else if (this.visibleFiles().length === 0) {
-        GroupCard() {
-          Column({ space: Space.xs }) {
-            Text('仅变更了测试文件')
-              .fontSize(FontSize.headline).fontWeight(Weight.semibold).fontColor($r('app.color.ink'))
-              .width('100%').textAlign(TextAlign.Center)
-            Text('此审阅中已隐藏测试文件。')
-              .fontSize(FontSize.callout).fontColor($r('app.color.muted'))
-              .width('100%').textAlign(TextAlign.Center)
-            AppButton({
-              label: '显示测试文件', kind: 'secondary', compact: true,
-              onTap: () => { this.updateHideTestFiles(false); }
-            })
-          }.width('100%').alignItems(HorizontalAlign.Center).padding(Space.lg)
-        }
+        NativeEmptyState({
+          icon: $r('app.media.ui_filter'),
+          title: '仅变更了测试文件',
+          subtitle: '此审阅中已隐藏 ' + this.hiddenTestFileCount() + ' 个测试文件。',
+          actionLabel: '显示测试文件',
+          actionKind: 'secondary',
+          onAction: () => { this.updateHideTestFiles(false); }
+        })
       } else if (this.isMultiRepo()) {
+        if (this.loading) {
+          Row({ space: 6 }) {
+            LoadingProgress().width(14).height(14).color($r('app.color.primary_text'))
+            Text('正在刷新变更 Diff…')
+              .fontSize(FontSize.caption)
+              .lineHeight(LineHeight.caption)
+              .fontWeight(Weight.medium)
+              .fontColor($r('app.color.muted'))
+          }
+          .padding({ left: 10, right: 12, top: 5, bottom: 5 })
+          .backgroundColor($r('app.color.card'))
+          .borderRadius(Radius.full)
+          .border({ width: Sizes.hairline, color: $r('app.color.border_subtle') })
+          .alignItems(VerticalAlign.Center)
+        }
         Scroll() {
           Column({ space: Space.sm }) {
             ForEach(this.activeGroups(), (group: RepoReviewGroup) => {
@@ -1092,26 +1133,57 @@ export struct ReviewPanel {
                   }.width('100%').padding({ left: Space.xxs, right: Space.xxs, bottom: 4 }).alignItems(VerticalAlign.Center)
 
                   if (this.visibleFilesForGroup(group).length === 0) {
-                    GroupCard() {
-                      Text('此仓库无改动文件')
-                        .fontSize(FontSize.callout).fontColor($r('app.color.muted')).width('100%').padding(Space.md)
-                    }
+                    NativeEmptyState({
+                      icon: $r('app.media.ui_tool_file'),
+                      title: '此仓库无改动文件',
+                      subtitle: '当前筛选条件下该仓库没有可审阅的文件差异。',
+                      compact: true
+                    })
                   } else {
                     Column({ space: 0 }) {
                       ForEach(this.visibleFilesForGroup(group), (file: DiffFile, idx: number) => {
                         this.fileRow(file, group.key, idx === 0)
                       }, (file: DiffFile, idx: number) => group.key + ':' + (file.path || file.previousPath) + ':' + file.changeType + ':' + idx)
-                    }.width('100%').backgroundColor($r('app.color.card')).borderRadius(Radius.card).clip(true)
+                    }.width('100%').backgroundColor($r('app.color.card')).borderRadius(Radius.card)
+                      .border({ width: Sizes.hairline, color: $r('app.color.border_subtle') }).clip(true)
                   }
                 }.width('100%').alignItems(HorizontalAlign.Start)
               }
             }, (group: RepoReviewGroup) => group.key + ':' + group.files.length + ':' + (this.hideTestFiles ? '1' : '0'))
             if (this.error) {
-              Text(this.error).fontSize(FontSize.caption).fontColor($r('app.color.danger')).width('100%')
+              NativeErrorBanner({
+                message: this.error,
+                actionLabel: '重试',
+                onAction: () => { void this.load(); }
+              })
             }
           }.width('100%').alignItems(HorizontalAlign.Start).padding({ bottom: Space.md })
         }.width('100%').layoutWeight(1).align(Alignment.TopStart)
+          .edgeEffect(EdgeEffect.Spring, { alwaysEnabled: true })
+          .nestedScroll({ scrollForward: NestedScrollMode.SELF_ONLY, scrollBackward: NestedScrollMode.SELF_ONLY })
       } else {
+        if (this.loading) {
+          Row({ space: 6 }) {
+            LoadingProgress().width(14).height(14).color($r('app.color.primary_text'))
+            Text('正在刷新变更 Diff…')
+              .fontSize(FontSize.caption)
+              .lineHeight(LineHeight.caption)
+              .fontWeight(Weight.medium)
+              .fontColor($r('app.color.muted'))
+          }
+          .padding({ left: 10, right: 12, top: 5, bottom: 5 })
+          .backgroundColor($r('app.color.card'))
+          .borderRadius(Radius.full)
+          .border({ width: Sizes.hairline, color: $r('app.color.border_subtle') })
+          .alignItems(VerticalAlign.Center)
+        }
+        if (this.error) {
+          NativeErrorBanner({
+            message: this.error,
+            actionLabel: '重试',
+            onAction: () => { void this.load(); }
+          })
+        }
         List({ space: 0 }) {
           ForEach(this.visibleFiles(), (file: DiffFile, index: number) => {
             ListItem() {
@@ -1119,8 +1191,11 @@ export struct ReviewPanel {
             }
           }, (file: DiffFile, index: number) => (file.path || file.previousPath) + ':' + file.changeType + ':' + index)
         }.width('100%').layoutWeight(1)
-          .backgroundColor($r('app.color.card')).borderRadius(Radius.card).clip(true)
+          .backgroundColor($r('app.color.card')).borderRadius(Radius.card)
+          .border({ width: Sizes.hairline, color: $r('app.color.border_subtle') }).clip(true)
           .divider({ strokeWidth: Sizes.hairline, color: $r('app.color.separator') })
+          .edgeEffect(EdgeEffect.Spring, { alwaysEnabled: true })
+          .nestedScroll({ scrollForward: NestedScrollMode.SELF_ONLY, scrollBackward: NestedScrollMode.SELF_ONLY })
       }
     }.width('100%').layoutWeight(1).padding({ left: Space.sm, right: Space.sm, bottom: Space.sm })
   }
@@ -1167,9 +1242,23 @@ export struct ReviewPanel {
             disabled: !(this.fileIndex() >= 0 && this.fileIndex() < this.visibleIndexedFiles().length - 1),
             onTap: () => this.stepFile(1)
           })
-          Text((this.fileIndex() + 1) + ' / ' + this.visibleIndexedFiles().length).fontSize(FontSize.caption)
-            .fontColor($r('app.color.muted')).layoutWeight(1).textAlign(TextAlign.End)
-        }.width('100%').alignItems(VerticalAlign.Center)
+          Blank()
+          Text((this.fileIndex() + 1) + ' / ' + this.visibleIndexedFiles().length)
+            .fontSize(FontSize.caption)
+            .lineHeight(LineHeight.caption)
+            .fontWeight(Weight.semibold)
+            .fontColor($r('app.color.ink'))
+            .padding({ left: 10, right: 10, top: 4, bottom: 4 })
+            .backgroundColor($r('app.color.control'))
+            .borderRadius(Radius.full)
+            .border({ width: Sizes.hairline, color: $r('app.color.border_subtle') })
+        }
+        .width('100%')
+        .padding({ left: 10, right: 10, top: 8, bottom: 8 })
+        .backgroundColor($r('app.color.card'))
+        .borderRadius(Radius.card)
+        .border({ width: Sizes.hairline, color: $r('app.color.border_subtle') })
+        .alignItems(VerticalAlign.Center)
         if (this.start >= 0) {
           Row({ space: Space.xs }) {
             Text('已选 ' + (Math.min(this.start, this.end) + 1) + '–' + (Math.max(this.start, this.end) + 1) + ' 行')
@@ -1187,13 +1276,17 @@ export struct ReviewPanel {
               onTap: () => { this.openCommentEditor(); }
             })
           }.width('100%').padding({ left: 12, right: 12, top: Space.xs, bottom: Space.xs })
-            .backgroundColor($r('app.color.card')).borderRadius(Radius.card).alignItems(VerticalAlign.Center)
+            .backgroundColor($r('app.color.card')).borderRadius(Radius.card)
+            .border({ width: Sizes.hairline, color: $r('app.color.border_subtle') })
+            .alignItems(VerticalAlign.Center)
         }
         if (this.hunks().length === 0) {
-          GroupCard() {
-            Text('该文件没有可显示的文本 Diff（可能是二进制或仅元数据）。')
-              .fontSize(FontSize.callout).fontColor($r('app.color.muted')).padding(Space.md)
-          }
+          NativeEmptyState({
+            icon: $r('app.media.ui_tool_file'),
+            title: '没有可显示的文本 Diff',
+            subtitle: '该文件可能是二进制文件、空文件或仅包含元数据变更。',
+            compact: true
+          })
         }
         List({ space: Space.xs }) {
           ForEach(this.hunks(), (hunk: DiffHunk) => {
@@ -1204,10 +1297,13 @@ export struct ReviewPanel {
                 ForEach(hunk.rows, (row: DiffRow, index: number) => {
                   this.diffRow(hunk, row, index)
                 }, (row: DiffRow, index: number) => hunk.header + ':' + index)
-              }.width('100%').backgroundColor($r('app.color.card')).borderRadius(Radius.card).clip(true)
+              }.width('100%').backgroundColor($r('app.color.card')).borderRadius(Radius.card)
+                .border({ width: Sizes.hairline, color: $r('app.color.border_subtle') }).clip(true)
             }
           }, (hunk: DiffHunk) => this.selectedFileRepoKey + ':' + this.selectedPath + ':' + hunk.header)
         }.width('100%').layoutWeight(1)
+          .edgeEffect(EdgeEffect.Spring, { alwaysEnabled: true })
+          .nestedScroll({ scrollForward: NestedScrollMode.SELF_ONLY, scrollBackward: NestedScrollMode.SELF_ONLY })
         if (this.commenting) {
           GroupCard({ title: '行内评论' }) {
             Column({ space: Space.xs }) {

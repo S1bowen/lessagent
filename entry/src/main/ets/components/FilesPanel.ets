@@ -4,6 +4,7 @@ import { IconButton } from './ui/IconButton';
 import { GroupCard } from './ui/GroupCard';
 import { AppButton } from './ui/AppButton';
 import { StatusBadge } from './ui/StatusBadge';
+import { NativeEmptyState, NativeErrorBanner, NativeLoadingSkeleton } from './ui/NativeStateView';
 import { FontSize, LineHeight, Radius, Sizes, Space, Weight } from '../common/Theme';
 import { harmonyStrictByteDecoder, T3Client } from '../services/T3Client';
 import { ContentMatch, directEntries, fileLines, FileLine, isAudio, isDelimited, isEpub, isHtml, isImage,
@@ -812,6 +813,11 @@ export struct FilesPanel {
     this.epubExpectedOrigin = expectedOrigin;
   }
 
+  private hasBrowserItems(): boolean {
+    if (!this.query.trim()) return this.entries.length > 0;
+    return this.matches.length > 0 || this.searchEntries.length > 0;
+  }
+
   @Builder
   fileActionsMenu() {
     Menu() {
@@ -919,6 +925,7 @@ export struct FilesPanel {
     .padding(Space.sm)
     .backgroundColor($r('app.color.card'))
     .borderRadius(Radius.card)
+    .border({ width: Sizes.hairline, color: $r('app.color.border_subtle') })
   }
 
   @Builder
@@ -980,36 +987,78 @@ export struct FilesPanel {
           onTap: () => { void this.runSearch(); }
         })
       }.width('100%').padding({ left: Space.sm, right: 6, top: 4, bottom: 4 })
-        .backgroundColor($r('app.color.card')).borderRadius(Radius.card).alignItems(VerticalAlign.Center)
+        .backgroundColor($r('app.color.card')).borderRadius(Radius.card)
+        .border({ width: Sizes.hairline, color: $r('app.color.border_subtle') })
+        .alignItems(VerticalAlign.Center)
 
-      Row({ space: 2 }) {
-        Button('文件名')
+      Row({ space: 3 }) {
+        Button('文件名', { type: ButtonType.Normal, stateEffect: true })
           .fontSize(FontSize.callout)
-          .fontWeight(this.searchMode === 'entries' ? Weight.medium : Weight.regular)
+          .fontWeight(this.searchMode === 'entries' ? Weight.semibold : Weight.regular)
           .fontColor(this.searchMode === 'entries' ? $r('app.color.ink') : $r('app.color.muted'))
           .backgroundColor(this.searchMode === 'entries' ? $r('app.color.card') : Color.Transparent)
-          .borderRadius(7).layoutWeight(1).constraintSize({ minHeight: 34 })
+          .border({
+            width: Sizes.hairline,
+            color: this.searchMode === 'entries' ? $r('app.color.border_subtle') : Color.Transparent,
+            radius: Radius.tool - 2
+          })
+          .borderRadius(Radius.tool - 2).layoutWeight(1).constraintSize({ minHeight: 34 })
           .onClick(() => this.setSearchMode('entries'))
-        Button('文件内容')
+        Button('文件内容', { type: ButtonType.Normal, stateEffect: true })
           .fontSize(FontSize.callout)
-          .fontWeight(this.searchMode === 'contents' ? Weight.medium : Weight.regular)
+          .fontWeight(this.searchMode === 'contents' ? Weight.semibold : Weight.regular)
           .fontColor(this.searchMode === 'contents' ? $r('app.color.ink') : $r('app.color.muted'))
           .backgroundColor(this.searchMode === 'contents' ? $r('app.color.card') : Color.Transparent)
-          .borderRadius(7).layoutWeight(1).constraintSize({ minHeight: 34 })
+          .border({
+            width: Sizes.hairline,
+            color: this.searchMode === 'contents' ? $r('app.color.border_subtle') : Color.Transparent,
+            radius: Radius.tool - 2
+          })
+          .borderRadius(Radius.tool - 2).layoutWeight(1).constraintSize({ minHeight: 34 })
           .onClick(() => this.setSearchMode('contents'))
-      }.width('100%').padding(2).backgroundColor($r('app.color.group')).border({ width: Sizes.hairline, color: $r('app.color.border') }).borderRadius(9)
+      }.width('100%').padding(3).backgroundColor($r('app.color.control'))
+        .border({ width: Sizes.hairline, color: $r('app.color.border_subtle') }).borderRadius(Radius.tool)
 
-      if (this.loading) {
-        Text('正在读取…').fontSize(FontSize.callout).fontColor($r('app.color.muted')).width('100%')
-          .padding({ left: Space.xxs, right: Space.xxs })
+      if (this.loading && !this.hasBrowserItems()) {
+        NativeLoadingSkeleton({
+          variant: 'list',
+          label: this.query.trim() ? '正在搜索…' : '正在读取目录…',
+          rows: 5
+        })
+      } else if (this.loading && this.hasBrowserItems()) {
+        Row({ space: 6 }) {
+          LoadingProgress()
+            .width(14)
+            .height(14)
+            .color($r('app.color.primary_text'))
+          Text(this.query.trim() ? '正在刷新搜索结果…' : '正在读取目录…')
+            .fontSize(FontSize.caption)
+            .lineHeight(LineHeight.caption)
+            .fontWeight(Weight.medium)
+            .fontColor($r('app.color.muted'))
+        }
+        .padding({ left: 10, right: 12, top: 5, bottom: 5 })
+        .backgroundColor($r('app.color.card'))
+        .borderRadius(Radius.full)
+        .border({ width: Sizes.hairline, color: $r('app.color.border_subtle') })
+        .alignItems(VerticalAlign.Center)
       }
       if (this.error) {
-        Text(this.error).fontSize(FontSize.callout).fontColor($r('app.color.danger')).width('100%')
-          .padding({ left: Space.xxs, right: Space.xxs })
+        NativeErrorBanner({
+          title: this.query.trim() ? '搜索失败' : '无法读取目录',
+          message: this.error,
+          actionLabel: '重试',
+          onAction: () => {
+            if (this.query.trim()) {
+              void this.runSearch();
+            } else {
+              void this.loadDirectory(this.currentDir);
+            }
+          }
+        })
       }
 
-      if (!this.query.trim() ? (this.entries.length > 0 || !!this.currentDir) :
-        (this.matches.length > 0 || this.searchEntries.length > 0 || (this.searchCompleted && !this.loading && !this.error))) {
+      if (this.hasBrowserItems()) {
         List({ space: 0 }) {
           if (!this.query.trim()) {
             if (this.currentDir) {
@@ -1077,19 +1126,54 @@ export struct FilesPanel {
                   .onClick(() => { void this.openFile(entry.path); })
               }
             }, (entry: WorkspaceEntry) => entry.path)
-            if (this.searchCompleted && !this.loading && !this.error && this.matches.length === 0 && this.searchEntries.length === 0) {
-              ListItem() {
-                Text('没有匹配结果').fontSize(FontSize.body).fontColor($r('app.color.muted'))
-                  .width('100%').textAlign(TextAlign.Center).padding(Space.lg)
-              }
-            }
           }
         }
         .width('100%').layoutWeight(1)
-        .backgroundColor($r('app.color.card')).borderRadius(Radius.card).clip(true)
+        .backgroundColor($r('app.color.card')).borderRadius(Radius.card)
+        .border({ width: Sizes.hairline, color: $r('app.color.border_subtle') }).clip(true)
         .divider({ strokeWidth: Sizes.hairline, color: $r('app.color.separator') })
         .edgeEffect(EdgeEffect.Spring, { alwaysEnabled: true })
         .nestedScroll({ scrollForward: NestedScrollMode.SELF_ONLY, scrollBackward: NestedScrollMode.SELF_ONLY })
+      } else if (!this.loading && !this.error) {
+        if (!this.query.trim()) {
+          NativeEmptyState({
+            icon: $r('app.media.ui_folder'),
+            title: this.currentDir ? '此目录为空' : '当前目录暂无文件',
+            subtitle: this.currentDir
+              ? ('/' + this.currentDir + ' 中暂无可显示的文件或子目录。')
+              : '工作区根目录下暂无文件，可点按刷新重新读取。',
+            actionLabel: this.currentDir ? '返回上一级' : '刷新目录',
+            actionKind: 'secondary',
+            onAction: () => {
+              if (this.currentDir) {
+                void this.loadDirectory(this.parentDir());
+              } else {
+                void this.loadDirectory(this.currentDir);
+              }
+            }
+          })
+        } else if (this.searchCompleted) {
+          NativeEmptyState({
+            icon: $r('app.media.ui_search'),
+            title: '没有匹配结果',
+            subtitle: this.searchMode === 'contents'
+              ? ('未在文件内容中找到与「' + this.query.trim() + '」相关的代码行。')
+              : ('未找到路径包含「' + this.query.trim() + '」的文件。'),
+            actionLabel: '清除搜索',
+            actionKind: 'secondary',
+            onAction: () => this.setQuery('')
+          })
+        } else {
+          NativeEmptyState({
+            icon: $r('app.media.ui_search'),
+            title: this.searchMode === 'contents' ? '搜索文件内容' : '搜索文件名',
+            subtitle: '点按“搜索”或回车以检索「' + this.query.trim() + '」。',
+            actionLabel: '立即搜索',
+            actionKind: 'secondary',
+            compact: true,
+            onAction: () => { void this.runSearch(); }
+          })
+        }
       }
     }.width('100%').layoutWeight(1).padding({ left: Space.sm, right: Space.sm, top: Space.xxs, bottom: Space.sm })
   }
@@ -1112,7 +1196,9 @@ export struct FilesPanel {
         onTap: () => { void this.addSelectionContext(); }
       })
     }.width('100%').padding({ left: 12, right: 12, top: Space.xs, bottom: Space.xs })
-      .backgroundColor($r('app.color.card')).borderRadius(Radius.card).alignItems(VerticalAlign.Center)
+      .backgroundColor($r('app.color.card')).borderRadius(Radius.card)
+      .border({ width: Sizes.hairline, color: $r('app.color.border_subtle') })
+      .alignItems(VerticalAlign.Center)
   }
 
   @Builder
@@ -1152,54 +1238,67 @@ export struct FilesPanel {
         }
       }
       if (this.selectedPath && isHtml(this.selectedPath)) {
-        Row({ space: 2 }) {
-          Button('预览')
+        Row({ space: 3 }) {
+          Button('预览', { type: ButtonType.Normal, stateEffect: true })
             .fontSize(FontSize.callout)
-            .fontWeight(this.htmlMode === 'preview' ? Weight.medium : Weight.regular)
+            .fontWeight(this.htmlMode === 'preview' ? Weight.semibold : Weight.regular)
             .fontColor(this.htmlMode === 'preview' ? $r('app.color.ink') : $r('app.color.muted'))
             .backgroundColor(this.htmlMode === 'preview' ? $r('app.color.card') : Color.Transparent)
-            .borderRadius(7).layoutWeight(1).constraintSize({ minHeight: 34 })
+            .border({
+              width: Sizes.hairline,
+              color: this.htmlMode === 'preview' ? $r('app.color.border_subtle') : Color.Transparent,
+              radius: Radius.tool - 2
+            })
+            .borderRadius(Radius.tool - 2).layoutWeight(1).constraintSize({ minHeight: 34 })
             .onClick(() => {
               if (this.htmlMode !== 'preview') {
                 void this.openFile(this.selectedPath, undefined, 'preview');
               }
             })
-          Button('源码')
+          Button('源码', { type: ButtonType.Normal, stateEffect: true })
             .fontSize(FontSize.callout)
-            .fontWeight(this.htmlMode === 'source' ? Weight.medium : Weight.regular)
+            .fontWeight(this.htmlMode === 'source' ? Weight.semibold : Weight.regular)
             .fontColor(this.htmlMode === 'source' ? $r('app.color.ink') : $r('app.color.muted'))
             .backgroundColor(this.htmlMode === 'source' ? $r('app.color.card') : Color.Transparent)
-            .borderRadius(7).layoutWeight(1).constraintSize({ minHeight: 34 })
+            .border({
+              width: Sizes.hairline,
+              color: this.htmlMode === 'source' ? $r('app.color.border_subtle') : Color.Transparent,
+              radius: Radius.tool - 2
+            })
+            .borderRadius(Radius.tool - 2).layoutWeight(1).constraintSize({ minHeight: 34 })
             .onClick(() => {
               if (this.htmlMode !== 'source') {
                 void this.openFile(this.selectedPath, undefined, 'source');
               }
             })
-        }.width('100%').padding(2).backgroundColor($r('app.color.group'))
-          .border({ width: Sizes.hairline, color: $r('app.color.border') }).borderRadius(9)
+        }.width('100%').padding(3).backgroundColor($r('app.color.control'))
+          .border({ width: Sizes.hairline, color: $r('app.color.border_subtle') }).borderRadius(Radius.tool)
       }
       if (this.loading) {
-        Text('正在打开…').fontSize(FontSize.callout).fontColor($r('app.color.muted')).padding(Space.md)
+        NativeLoadingSkeleton({ variant: 'code', label: '正在读取文件内容…' })
       } else if (this.fileError) {
         Column({ space: Space.sm }) {
-          GroupCard() {
-            Column({ space: Space.xs }) {
-              Text(this.fileError).fontSize(FontSize.callout).fontColor($r('app.color.danger')).width('100%')
-              Row({ space: Space.xs }) {
-                AppButton({
-                  label: '重试', kind: 'secondary', compact: true,
-                  onTap: () => { void this.openFile(this.selectedPath, this.selectedMatch, this.htmlMode); }
-                })
-                if (this.binaryFallbackFailed) {
-                  AppButton({
-                    label: '按 GB18030 尝试', kind: 'secondary', compact: true,
-                    onTap: () => { void this.switchTextEncoding('gb18030'); }
-                  })
-                }
-              }
-            }.width('100%').padding(14).alignItems(HorizontalAlign.Start)
-          }
+          NativeErrorBanner({
+            title: this.binaryFallbackFailed ? '无法以文本预览' : '无法读取文件',
+            message: this.fileError,
+            actionLabel: '重试',
+            onAction: () => { void this.openFile(this.selectedPath, this.selectedMatch, this.htmlMode); }
+          })
           if (this.binaryFallbackFailed) {
+            Row({ space: Space.xs }) {
+              AppButton({
+                label: '按 GB18030 尝试',
+                kind: 'secondary',
+                compact: true,
+                fill: true,
+                onTap: () => { void this.switchTextEncoding('gb18030'); }
+              })
+            }
+            .width('100%')
+            .padding(Space.sm)
+            .backgroundColor($r('app.color.card'))
+            .borderRadius(Radius.card)
+            .border({ width: Sizes.hairline, color: $r('app.color.border_subtle') })
             Blank().layoutWeight(1)
             this.mediaActionBar()
           }
@@ -1207,9 +1306,10 @@ export struct FilesPanel {
       } else if (isZip(this.selectedPath)) {
         Column({ space: Space.xs }) {
           if (this.zipError) {
-            GroupCard() {
-              Text(this.zipError).fontSize(FontSize.callout).fontColor($r('app.color.danger')).width('100%').padding(14)
-            }
+            NativeErrorBanner({
+              title: '无法预览压缩包',
+              message: this.zipError
+            })
           } else {
             Row({ space: Space.xs }) {
               Text(this.zipDir ? '/' + this.zipDir : '压缩包根目录')
@@ -1255,7 +1355,8 @@ export struct FilesPanel {
               }, (item: ZipBrowserItem) => (item.isDirectory ? 'd:' : 'f:') + item.path)
             }
             .width('100%').layoutWeight(1)
-            .backgroundColor($r('app.color.card')).borderRadius(Radius.card).clip(true)
+            .backgroundColor($r('app.color.card')).borderRadius(Radius.card)
+            .border({ width: Sizes.hairline, color: $r('app.color.border_subtle') }).clip(true)
             .divider({ strokeWidth: Sizes.hairline, color: $r('app.color.separator') })
             .edgeEffect(EdgeEffect.Spring, { alwaysEnabled: true })
             .nestedScroll({ scrollForward: NestedScrollMode.SELF_ONLY, scrollBackward: NestedScrollMode.SELF_ONLY })
@@ -1386,23 +1487,33 @@ export struct FilesPanel {
         }.width('100%').layoutWeight(1)
       } else if (this.file) {
         if (this.hasRichToggle()) {
-          Row({ space: 2 }) {
-            Button('预览')
+          Row({ space: 3 }) {
+            Button('预览', { type: ButtonType.Normal, stateEffect: true })
               .fontSize(FontSize.callout)
-              .fontWeight(this.richMode === 'preview' ? Weight.medium : Weight.regular)
+              .fontWeight(this.richMode === 'preview' ? Weight.semibold : Weight.regular)
               .fontColor(this.richMode === 'preview' ? $r('app.color.ink') : $r('app.color.muted'))
               .backgroundColor(this.richMode === 'preview' ? $r('app.color.card') : Color.Transparent)
-              .borderRadius(7).layoutWeight(1).constraintSize({ minHeight: 34 })
+              .border({
+                width: Sizes.hairline,
+                color: this.richMode === 'preview' ? $r('app.color.border_subtle') : Color.Transparent,
+                radius: Radius.tool - 2
+              })
+              .borderRadius(Radius.tool - 2).layoutWeight(1).constraintSize({ minHeight: 34 })
               .onClick(() => { this.richMode = 'preview'; })
-            Button('源码')
+            Button('源码', { type: ButtonType.Normal, stateEffect: true })
               .fontSize(FontSize.callout)
-              .fontWeight(this.richMode === 'source' ? Weight.medium : Weight.regular)
+              .fontWeight(this.richMode === 'source' ? Weight.semibold : Weight.regular)
               .fontColor(this.richMode === 'source' ? $r('app.color.ink') : $r('app.color.muted'))
               .backgroundColor(this.richMode === 'source' ? $r('app.color.card') : Color.Transparent)
-              .borderRadius(7).layoutWeight(1).constraintSize({ minHeight: 34 })
+              .border({
+                width: Sizes.hairline,
+                color: this.richMode === 'source' ? $r('app.color.border_subtle') : Color.Transparent,
+                radius: Radius.tool - 2
+              })
+              .borderRadius(Radius.tool - 2).layoutWeight(1).constraintSize({ minHeight: 34 })
               .onClick(() => { this.richMode = 'source'; })
-          }.width('100%').padding(2).backgroundColor($r('app.color.group'))
-            .border({ width: Sizes.hairline, color: $r('app.color.border') }).borderRadius(9)
+          }.width('100%').padding(3).backgroundColor($r('app.color.control'))
+            .border({ width: Sizes.hairline, color: $r('app.color.border_subtle') }).borderRadius(Radius.tool)
         }
         if (this.textEncodingBadgeLabel()) {
           Row({ space: Space.xs }) {
@@ -1411,10 +1522,19 @@ export struct FilesPanel {
           }.width('100%').padding({ left: Space.xxs, right: Space.xxs }).alignItems(VerticalAlign.Center)
         }
         if (this.fullTextLoading) {
-          Row({ space: Space.xs }) {
-            LoadingProgress().width(14).height(14).color($r('app.color.primary'))
-            Text('正在加载完整文件内容…').fontSize(FontSize.caption).fontColor($r('app.color.muted'))
-          }.width('100%').padding({ left: Space.xxs, right: Space.xxs }).alignItems(VerticalAlign.Center)
+          Row({ space: 6 }) {
+            LoadingProgress().width(14).height(14).color($r('app.color.primary_text'))
+            Text('正在加载完整文件内容…')
+              .fontSize(FontSize.caption)
+              .lineHeight(LineHeight.caption)
+              .fontWeight(Weight.medium)
+              .fontColor($r('app.color.muted'))
+          }
+          .padding({ left: 10, right: 12, top: 5, bottom: 5 })
+          .backgroundColor($r('app.color.card'))
+          .borderRadius(Radius.full)
+          .border({ width: Sizes.hairline, color: $r('app.color.border_subtle') })
+          .alignItems(VerticalAlign.Center)
         } else if (this.linesTruncated) {
           Text('文件较大，仅显示前 ' + this.lines.length + ' 行或服务端预览片段').fontSize(FontSize.caption).fontColor($r('app.color.danger'))
             .width('100%').padding({ left: Space.xxs, right: Space.xxs })
@@ -1532,7 +1652,8 @@ export struct FilesPanel {
               }
             }, (line: FileLine) => String(line.number))
           }.width('100%').layoutWeight(1)
-            .backgroundColor($r('app.color.card')).borderRadius(Radius.card).clip(true)
+            .backgroundColor($r('app.color.card')).borderRadius(Radius.card)
+            .border({ width: Sizes.hairline, color: $r('app.color.border_subtle') }).clip(true)
             .edgeEffect(EdgeEffect.Spring, { alwaysEnabled: true })
             .nestedScroll({ scrollForward: NestedScrollMode.SELF_ONLY, scrollBackward: NestedScrollMode.SELF_ONLY })
         }

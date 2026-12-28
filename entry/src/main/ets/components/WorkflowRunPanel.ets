@@ -1,4 +1,4 @@
-import { FontSize, LineHeight, Radius, Sizes, Space, Weight } from '../common/Theme';
+import { FontSize, LineHeight, Opacity, Radius, Sizes, Space, Weight } from '../common/Theme';
 import { relativeTime } from '../protocol/Projects';
 import { RpcFailure } from '../protocol/Wire';
 import {
@@ -57,6 +57,7 @@ import {
 import { T3Client } from '../services/T3Client';
 import { AppButton } from './ui/AppButton';
 import { GroupCard } from './ui/GroupCard';
+import { NativeEmptyState, NativeErrorBanner, NativeLoadingSkeleton } from './ui/NativeStateView';
 import { BadgeTone, StatusBadge } from './ui/StatusBadge';
 import { TopBar } from './ui/TopBar';
 import { WorkflowChip } from './WorkflowsPanel';
@@ -352,7 +353,11 @@ struct WorkflowQuestionCard {
               .margin({ right: Space.xs, bottom: Space.xs })
               .borderRadius(Radius.full)
               .backgroundColor($r('app.color.card'))
-              .border({ width: Sizes.hairline, color: $r('app.color.border'), radius: Radius.full })
+              .border({ width: Sizes.hairline, color: $r('app.color.border_subtle'), radius: Radius.full })
+              .stateStyles({
+                normal: { .opacity(1) },
+                pressed: { .opacity(Opacity.pressed) }
+              })
               .onClick(() => this.openExternal(link.url))
             },
             (link: WorkflowQuestionLink) => link.label + ':' + link.url
@@ -490,15 +495,9 @@ struct WorkflowQuestionCard {
       }
 
       if (this.submitError() !== '') {
-        Text(this.submitError())
-          .fontSize(FontSize.caption)
-          .lineHeight(LineHeight.caption)
-          .fontColor($r('app.color.danger'))
-          .width('100%')
-          .padding(Space.xs)
-          .backgroundColor($r('app.color.danger_bg'))
-          .border({ width: Sizes.hairline, color: $r('app.color.danger_border'), radius: Radius.tool })
-          .borderRadius(Radius.tool)
+        NativeErrorBanner({
+          message: this.submitError()
+        })
       }
 
       if (!this.canOperate) {
@@ -2099,6 +2098,10 @@ export struct WorkflowRunPanel {
       .constraintSize({ minHeight: 40 })
       .padding({ left: Space.sm, right: Space.sm, top: Space.xs, bottom: Space.xs })
       .alignItems(VerticalAlign.Center)
+      .stateStyles({
+        normal: { .backgroundColor($r('app.color.card')) },
+        pressed: { .backgroundColor($r('app.color.control')) }
+      })
       .onClick(() => this.toggleQuick(this.quickKey(quick, rowIndex)))
 
       if (this.expandedQuick[this.quickKey(quick, rowIndex)] === true) {
@@ -2149,7 +2152,7 @@ export struct WorkflowRunPanel {
     }
     .width('100%')
     .backgroundColor($r('app.color.card'))
-    .border({ width: Sizes.hairline, color: $r('app.color.border'), radius: Radius.card })
+    .border({ width: Sizes.hairline, color: $r('app.color.border_subtle'), radius: Radius.card })
     .borderRadius(Radius.card)
     .clip(true)
   }
@@ -2457,21 +2460,15 @@ export struct WorkflowRunPanel {
         }
 
         if (beat.status === 'failed' && beat.detail !== null && beat.detail.trim() !== '') {
-          Text(beat.detail)
-            .fontSize(FontSize.callout)
-            .lineHeight(LineHeight.callout)
-            .fontColor($r('app.color.danger'))
-            .width('100%')
-            .padding(Space.xs)
-            .backgroundColor($r('app.color.danger_bg'))
-            .border({ width: Sizes.hairline, color: $r('app.color.danger_border'), radius: Radius.tool })
-            .borderRadius(Radius.tool)
+          NativeErrorBanner({
+            message: beat.detail
+          })
         }
       }
       .width('100%')
       .padding(Space.sm)
       .backgroundColor($r('app.color.card'))
-      .border({ width: Sizes.hairline, color: $r('app.color.border'), radius: Radius.card })
+      .border({ width: Sizes.hairline, color: $r('app.color.border_subtle'), radius: Radius.card })
       .borderRadius(Radius.card)
       .alignItems(HorizontalAlign.Start)
 
@@ -2588,6 +2585,7 @@ export struct WorkflowRunPanel {
       .padding(Space.md)
       .backgroundColor($r('app.color.card'))
       .borderRadius(Radius.card)
+      .border({ width: Sizes.hairline, color: $r('app.color.border_subtle') })
       .alignItems(HorizontalAlign.Start)
     }
   }
@@ -2621,6 +2619,10 @@ export struct WorkflowRunPanel {
       .backgroundColor($r('app.color.info_bg'))
       .borderRadius(Radius.badge)
       .padding({ left: Space.xs, right: Space.xs, top: 4, bottom: 4 })
+      .stateStyles({
+        normal: { .opacity(1) },
+        pressed: { .opacity(Opacity.pressed) }
+      })
       .onClick(() => {
         if (this.activeNode !== undefined && this.activeNode.run.subject !== undefined) {
           this.onOpenSubject(this.activeNode.run.subject);
@@ -2685,6 +2687,10 @@ export struct WorkflowRunPanel {
               color: { top: $r('app.color.separator') }
             })
             .alignItems(VerticalAlign.Center)
+            .stateStyles({
+              normal: { .backgroundColor($r('app.color.card')) },
+              pressed: { .backgroundColor($r('app.color.control')) }
+            })
             .onClick(() => this.selectChildRun(child.run.runId))
           },
           (child: WorkflowRunNode, index: number) =>
@@ -2739,6 +2745,10 @@ export struct WorkflowRunPanel {
               color: { top: $r('app.color.separator') }
             })
             .alignItems(VerticalAlign.Center)
+            .stateStyles({
+              normal: { .backgroundColor($r('app.color.card')) },
+              pressed: { .backgroundColor($r('app.color.control')) }
+            })
             .onClick(() => this.onOpenSubject(ref))
           },
           (ref: WorkflowRunReference, index: number) => this.referenceItemKey(ref, index)
@@ -2814,45 +2824,20 @@ export struct WorkflowRunPanel {
       Column({ space: Space.sm }) {
         if (this.activeTimeline === undefined) {
           if (this.detailError !== '') {
-            Column({ space: Space.xs }) {
-              Text(this.detailError)
-                .fontSize(FontSize.callout)
-                .lineHeight(LineHeight.callout)
-                .fontColor($r('app.color.danger'))
-                .width('100%')
-              Row() {
-                AppButton({
-                  label: '重试加载步骤',
-                  kind: 'secondary',
-                  compact: true,
-                  onTap: () => {
-                    void this.loadDetail(true);
-                  }
-                })
+            NativeErrorBanner({
+              title: '加载步骤失败',
+              message: this.detailError,
+              actionLabel: '重试加载步骤',
+              onAction: () => {
+                void this.loadDetail(true);
               }
-              .width('100%')
-            }
-            .width('100%')
-            .padding(Space.sm)
-            .backgroundColor($r('app.color.danger_bg'))
-            .border({ width: Sizes.hairline, color: $r('app.color.danger_border'), radius: Radius.card })
-            .borderRadius(Radius.card)
+            })
           } else {
-            Row({ space: Space.xs }) {
-              LoadingProgress()
-                .width(18)
-                .height(18)
-                .color($r('app.color.muted'))
-              Text('正在加载步骤时间线…')
-                .fontSize(FontSize.callout)
-                .lineHeight(LineHeight.callout)
-                .fontColor($r('app.color.muted'))
-            }
-            .width('100%')
-            .padding(Space.md)
-            .backgroundColor($r('app.color.card'))
-            .borderRadius(Radius.card)
-            .alignItems(VerticalAlign.Center)
+            NativeLoadingSkeleton({
+              variant: 'cards',
+              label: '正在同步工作流…',
+              rows: 4
+            })
           }
 
           if (this.activeNode.run.status === 'paused') {
@@ -2871,11 +2856,14 @@ export struct WorkflowRunPanel {
           this.childrenCard()
         } else {
           if (this.detailError !== '') {
-            Text('刷新步骤失败：' + this.detailError)
-              .fontSize(FontSize.caption)
-              .lineHeight(LineHeight.caption)
-              .fontColor($r('app.color.danger'))
-              .width('100%')
+            NativeErrorBanner({
+              title: '刷新步骤失败',
+              message: this.detailError,
+              actionLabel: '重试',
+              onAction: () => {
+                void this.loadDetail(true);
+              }
+            })
           }
 
           ForEach(
@@ -2918,14 +2906,12 @@ export struct WorkflowRunPanel {
 
           if (this.activeTimeline.feed.length === 0 && this.activeTimeline.looseQuestions.length === 0 &&
             this.activeNode.run.status !== 'paused' && this.activeNode.run.endedAt === null) {
-            Text('该工作流刚刚启动，尚无已记录的步骤。')
-              .fontSize(FontSize.callout)
-              .lineHeight(LineHeight.callout)
-              .fontColor($r('app.color.muted'))
-              .width('100%')
-              .padding(Space.md)
-              .backgroundColor($r('app.color.card'))
-              .borderRadius(Radius.card)
+            NativeEmptyState({
+              icon: $r('app.media.ui_clock'),
+              title: '等待步骤开始',
+              subtitle: '该工作流刚刚启动，尚无已记录的步骤。',
+              compact: true
+            })
           }
 
           if (this.activeNode.run.endedAt !== null && this.activeNode.run.status !== 'completed') {
@@ -2943,6 +2929,7 @@ export struct WorkflowRunPanel {
             .padding(Space.sm)
             .backgroundColor($r('app.color.card'))
             .borderRadius(Radius.card)
+            .border({ width: Sizes.hairline, color: $r('app.color.border_subtle') })
             .alignItems(VerticalAlign.Center)
           }
 
@@ -3073,11 +3060,9 @@ export struct WorkflowRunPanel {
           })
 
         if (this.cancelDialogError !== '') {
-          Text(this.cancelDialogError)
-            .fontSize(FontSize.caption)
-            .lineHeight(LineHeight.caption)
-            .fontColor($r('app.color.danger'))
-            .width('100%')
+          NativeErrorBanner({
+            message: this.cancelDialogError
+          })
         }
 
         Row({ space: Space.xs }) {
@@ -3117,7 +3102,7 @@ export struct WorkflowRunPanel {
       .constraintSize({ maxWidth: 400 })
       .padding(Space.md)
       .backgroundColor($r('app.color.card'))
-      .border({ width: Sizes.hairline, color: $r('app.color.border'), radius: Radius.card })
+      .border({ width: Sizes.hairline, color: $r('app.color.border_subtle'), radius: Radius.card })
       .borderRadius(Radius.card)
       .alignItems(HorizontalAlign.Start)
     }
@@ -3137,49 +3122,14 @@ export struct WorkflowRunPanel {
       })
 
       Column({ space: Space.md }) {
-        Column({ space: Space.md }) {
-          Row() {
-            Image($r('app.media.proj_icon_workflow'))
-              .width(24)
-              .height(24)
-              .objectFit(ImageFit.Contain)
-              .accessibilityLevel('no')
-          }
-          .width(48)
-          .height(48)
-          .borderRadius(Radius.card)
-          .backgroundColor($r('app.color.control'))
-          .justifyContent(FlexAlign.Center)
-          .alignItems(VerticalAlign.Center)
-
-          Column({ space: Space.xs }) {
-            Text(this.accessRestrictionTitle())
-              .fontSize(FontSize.headline)
-              .lineHeight(LineHeight.headline)
-              .fontWeight(Weight.bold)
-              .fontColor($r('app.color.ink'))
-              .textAlign(TextAlign.Center)
-            Text(this.detailError !== '' ? this.detailError : this.accessRestrictionMessage())
-              .fontSize(FontSize.callout)
-              .lineHeight(LineHeight.callout)
-              .fontColor($r('app.color.muted'))
-              .textAlign(TextAlign.Center)
-          }
-          .width('100%')
-          .alignItems(HorizontalAlign.Center)
-
-          AppButton({
-            label: '返回',
-            kind: 'primary',
-            compact: true,
-            onTap: () => this.onBack()
-          })
-        }
-        .width('100%')
-        .padding({ left: Space.lg, right: Space.lg, top: Space.xl, bottom: Space.xl })
-        .backgroundColor($r('app.color.card'))
-        .borderRadius(Radius.card)
-        .alignItems(HorizontalAlign.Center)
+        NativeEmptyState({
+          icon: $r('app.media.ui_tab_workflows'),
+          title: this.accessRestrictionTitle(),
+          subtitle: this.detailError !== '' ? this.detailError : this.accessRestrictionMessage(),
+          actionLabel: '返回',
+          actionKind: 'primary',
+          onAction: () => this.onBack()
+        })
       }
       .width('100%')
       .layoutWeight(1)
@@ -3223,58 +3173,56 @@ export struct WorkflowRunPanel {
       }
 
       if (this.activeNode === undefined) {
-        Column({ space: Space.sm }) {
-          if (this.detailLoading) {
-            LoadingProgress()
-              .width(24)
-              .height(24)
-              .color($r('app.color.muted'))
-            Text('正在加载工作流运行…')
-              .fontSize(FontSize.callout)
-              .lineHeight(LineHeight.callout)
-              .fontColor($r('app.color.muted'))
-          } else {
-            Text(this.detailError !== '' ? '无法加载工作流运行' : '未在列表中找到此运行')
-              .fontSize(FontSize.headline)
-              .lineHeight(LineHeight.headline)
-              .fontWeight(Weight.semibold)
-              .fontColor($r('app.color.ink'))
-            Text(this.detailError !== '' ? this.detailError : '该运行可能已超出服务端保留的历史范围。')
-              .fontSize(FontSize.callout)
-              .lineHeight(LineHeight.callout)
-              .fontColor($r('app.color.muted'))
-              .textAlign(TextAlign.Center)
-            AppButton({
-              label: '重新加载',
-              kind: 'secondary',
-              compact: true,
-              onTap: () => {
-                this.onRefreshList();
-                void this.loadDetail(true);
-              }
-            })
+        Scroll() {
+          Column({ space: Space.sm }) {
+            if (this.detailLoading) {
+              NativeLoadingSkeleton({
+                variant: 'cards',
+                label: '正在同步工作流…',
+                rows: 4
+              })
+            } else if (this.detailError !== '') {
+              NativeErrorBanner({
+                title: '无法加载工作流运行',
+                message: this.detailError,
+                actionLabel: '重新加载',
+                onAction: () => {
+                  this.onRefreshList();
+                  void this.loadDetail(true);
+                }
+              })
+            } else {
+              NativeEmptyState({
+                icon: $r('app.media.ui_tab_workflows'),
+                title: '未在列表中找到此运行',
+                subtitle: '该运行可能已超出服务端保留的历史范围。',
+                actionLabel: '重新加载',
+                actionKind: 'secondary',
+                onAction: () => {
+                  this.onRefreshList();
+                  void this.loadDetail(true);
+                }
+              })
+            }
           }
+          .width('100%')
+          .padding({ left: Space.page, right: Space.page, top: Space.xs, bottom: Space.xl })
+          .alignItems(HorizontalAlign.Start)
         }
         .width('100%')
         .layoutWeight(1)
-        .padding(Space.lg)
-        .justifyContent(FlexAlign.Center)
-        .alignItems(HorizontalAlign.Center)
+        .scrollBar(BarState.Off)
+        .edgeEffect(EdgeEffect.Spring)
+        .align(Alignment.TopStart)
       } else {
         Scroll() {
           Column({ space: Space.sm }) {
             this.runSummaryHeader()
 
             if (this.actionError !== '') {
-              Text(this.actionError)
-                .fontSize(FontSize.callout)
-                .lineHeight(LineHeight.callout)
-                .fontColor($r('app.color.danger'))
-                .width('100%')
-                .padding(Space.sm)
-                .backgroundColor($r('app.color.danger_bg'))
-                .border({ width: Sizes.hairline, color: $r('app.color.danger_border'), radius: Radius.tool })
-                .borderRadius(Radius.tool)
+              NativeErrorBanner({
+                message: this.actionError
+              })
             }
 
             if (this.actionNotice !== '') {
@@ -3312,6 +3260,7 @@ export struct WorkflowRunPanel {
         .width('100%')
         .layoutWeight(1)
         .scrollBar(BarState.Off)
+        .edgeEffect(EdgeEffect.Spring)
         .align(Alignment.TopStart)
       }
     }

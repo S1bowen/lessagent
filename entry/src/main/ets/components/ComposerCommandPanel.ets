@@ -13,6 +13,7 @@ import {
   resolveWorktreeRepositorySelection
 } from '../protocol/ThreadRepositories';
 import { AppButton } from './ui/AppButton';
+import { NativeEmptyState, NativeErrorBanner, NativeLoadingSkeleton } from './ui/NativeStateView';
 import { ProviderLogo } from './ui/ProviderLogo';
 import { BadgeTone, StatusBadge } from './ui/StatusBadge';
 import { TopBar } from './ui/TopBar';
@@ -38,6 +39,7 @@ export struct ComposerCommandPanel {
   @Prop mode: string = 'commands';
   @Prop query: string = '';
   @Prop busy: boolean = false;
+  @Prop error: string = '';
   @Prop commands: string[] = [];
   @Prop skills: string[] = [];
   @Prop files: string[] = [];
@@ -165,6 +167,11 @@ export struct ComposerCommandPanel {
         Image($r('app.media.ui_chevron_right')).width(Sizes.chevron).height(Sizes.chevron).opacity(0.45).accessibilityLevel('no')
       }.width('100%').padding({ left: Space.md, right: Space.md, top: Space.sm, bottom: Space.sm })
     }.width('100%').padding(0).backgroundColor($r('app.color.card')).borderRadius(Radius.card)
+      .border({ width: Sizes.hairline, color: $r('app.color.border_subtle') })
+      .stateStyles({
+        normal: { .opacity(1) },
+        pressed: { .opacity(0.72) }
+      })
       .enabled(!this.busy).onClick(action)
   }
 
@@ -186,6 +193,11 @@ export struct ComposerCommandPanel {
           .width(22).textAlign(TextAlign.End)
       }.width('100%').padding({ left: Space.md, right: Space.md, top: Space.sm, bottom: Space.sm })
     }.width('100%').padding(0).backgroundColor($r('app.color.card')).borderRadius(Radius.card)
+      .border({ width: Sizes.hairline, color: $r('app.color.border_subtle') })
+      .stateStyles({
+        normal: { .opacity(1) },
+        pressed: { .opacity(0.72) }
+      })
       .enabled(!this.busy)
       .accessibilityText(label + (checked ? '，已选中' : '，未选中'))
       .onClick(action)
@@ -244,6 +256,11 @@ export struct ComposerCommandPanel {
         Image($r('app.media.ui_chevron_right')).width(Sizes.chevron).height(Sizes.chevron).opacity(0.45).accessibilityLevel('no')
       }.width('100%').padding({ left: Space.md, right: Space.md, top: Space.sm, bottom: Space.sm })
     }.width('100%').padding(0).backgroundColor($r('app.color.card')).borderRadius(Radius.card)
+      .border({ width: Sizes.hairline, color: $r('app.color.border_subtle') })
+      .stateStyles({
+        normal: { .opacity(1) },
+        pressed: { .opacity(0.72) }
+      })
       .enabled(!this.busy).onClick(() => this.handleMentionItemTap(item))
   }
 
@@ -283,7 +300,12 @@ export struct ComposerCommandPanel {
         .padding({ left: Space.sm, right: Space.sm })
         .backgroundColor($r('app.color.card'))
         .borderRadius(Radius.button)
+        .border({ width: Sizes.hairline, color: $r('app.color.border_subtle') })
         .alignItems(VerticalAlign.Center)
+
+        if (this.error) {
+          NativeErrorBanner({ message: this.error })
+        }
 
         if (this.mode === 'mention') {
           Scroll() {
@@ -301,7 +323,7 @@ export struct ComposerCommandPanel {
                 .backgroundColor(this.effectiveMentionCategory() === tab.id ? $r('app.color.primary') : $r('app.color.card'))
                 .border({
                   width: this.effectiveMentionCategory() === tab.id ? 0 : Sizes.hairline,
-                  color: $r('app.color.border')
+                  color: $r('app.color.border_subtle')
                 })
                 .enabled(!this.busy)
                 .onClick(() => this.selectMentionCategory(tab))
@@ -310,6 +332,7 @@ export struct ComposerCommandPanel {
           }
           .scrollable(ScrollDirection.Horizontal)
           .scrollBar(BarState.Off)
+          .edgeEffect(EdgeEffect.Spring)
           .width('100%')
         }
 
@@ -322,7 +345,12 @@ export struct ComposerCommandPanel {
               this.row('/skill', '插入 Skill', () => this.onCommand('skill'))
             } else if (this.mode === 'skill') {
               if (this.skills.filter((name: string) => this.match(name)).length === 0) {
-                Text('没有匹配的 Skill').fontSize(FontSize.callout).fontColor($r('app.color.muted'))
+                NativeEmptyState({
+                  icon: $r('app.media.proj_icon_sparkles'),
+                  title: '没有匹配的 Skill',
+                  subtitle: this.query.trim() ? '尝试调整关键词重新筛选。' : '当前环境暂未发现可用 Skill。',
+                  compact: true
+                })
               }
               ForEach(this.skills.filter((name: string) => this.match(name)), (name: string) =>
                 this.row('skill:' + name, '作为结构化上下文附加', () => this.onSkill(name)))
@@ -371,30 +399,53 @@ export struct ComposerCommandPanel {
                 ForEach(this.files.filter((path: string) => this.match(path)), (path: string) =>
                   this.row(path, '附加文件引用', () => this.onFile(path)))
               }
-              if (this.mentionLoading) {
-                Row({ space: Space.xs }) {
+              if (this.mentionLoading && !this.hasMentionItems()) {
+                NativeLoadingSkeleton({ variant: 'list', label: '正在搜索会话与文件…', rows: 4 })
+              } else if (this.mentionLoading) {
+                Row({ space: 6 }) {
                   LoadingProgress().width(14).height(14).color($r('app.color.muted')).accessibilityLevel('no')
-                  Text(this.hasMentionItems() ? '正在搜索更多会话与文件…' : '正在搜索…')
+                  Text('正在搜索更多会话与文件…')
                     .fontSize(FontSize.caption)
+                    .lineHeight(LineHeight.caption)
                     .fontColor($r('app.color.muted'))
-                }.width('100%').padding({ left: Space.xxs, top: Space.xs, bottom: Space.xs }).alignItems(VerticalAlign.Center)
+                }
+                .padding({ left: 10, right: 12, top: 5, bottom: 5 })
+                .margin({ top: Space.xxs })
+                .backgroundColor($r('app.color.control'))
+                .borderRadius(Radius.full)
+                .alignItems(VerticalAlign.Center)
               } else if (!this.hasMentionItems()) {
-                Text(this.query.trim()
-                  ? '没有匹配的会话、环境、模型、Skill、PR 或文件'
-                  : '输入关键词搜索会话、环境、模型或工作区文件，支持 @skill: 与 @pr: 前缀')
-                  .fontSize(FontSize.callout)
-                  .fontColor($r('app.color.muted'))
-                  .width('100%')
-                  .padding({ left: Space.xxs, top: Space.xs })
+                NativeEmptyState({
+                  icon: $r('app.media.ui_search'),
+                  title: this.query.trim() ? '没有匹配项' : '搜索文件与提及',
+                  subtitle: this.query.trim()
+                    ? '没有匹配的会话、环境、模型、Skill、PR 或文件。'
+                    : '输入关键词搜索会话、环境、模型或工作区文件，支持 @skill: 与 @pr: 前缀。',
+                  compact: true
+                })
               }
             } else if (this.mode === 'environment') {
-              ForEach(this.environments, (label: string) =>
-                this.row(label, '切换到该环境', () => this.onEnvironment(label)))
+              if (this.environments.length === 0) {
+                NativeEmptyState({
+                  icon: $r('app.media.ui_env_desktop'),
+                  title: '暂无可用环境',
+                  subtitle: '请先在环境管理中连接至少一个环境。',
+                  compact: true
+                })
+              } else {
+                ForEach(this.environments, (label: string) =>
+                  this.row(label, '切换到该环境', () => this.onEnvironment(label)))
+              }
             } else if (this.mode === 'repositories') {
               if (!this.repoChoicesLoaded) {
-                Text('正在加载项目关联仓库…').fontSize(FontSize.callout).fontColor($r('app.color.muted')).padding(Space.sm)
+                NativeLoadingSkeleton({ variant: 'list', label: '正在加载项目关联仓库…', rows: 3 })
               } else if (this.repoChoices.length === 0) {
-                Text('此项目未关联其他 Git 仓库').fontSize(FontSize.callout).fontColor($r('app.color.muted')).padding(Space.sm)
+                NativeEmptyState({
+                  icon: $r('app.media.proj_icon_git_branch'),
+                  title: '此项目未关联其他 Git 仓库',
+                  subtitle: '当前项目没有可一并隔离创建工作树的关联仓库。',
+                  compact: true
+                })
               } else {
                 Text(this.repoChoices.length > TASK_FOLDER_DEFAULT_REPOSITORIES_MAX
                   ? '此项目关联仓库较多（>' + TASK_FOLDER_DEFAULT_REPOSITORIES_MAX + ' 个），请手动勾选需要创建独立工作树的仓库。'
@@ -460,6 +511,17 @@ export struct ComposerCommandPanel {
                     .onChange((value: boolean) => this.onStartFromOrigin(value))
                 }.width('100%').padding({ left: Space.md, right: Space.md, top: Space.sm, bottom: Space.sm })
                   .backgroundColor($r('app.color.card')).borderRadius(Radius.card)
+                  .border({ width: Sizes.hairline, color: $r('app.color.border_subtle') })
+              }
+              if (this.branches.filter((ref: BranchView) => this.match(ref.name)).length === 0 && !this.branchesLoadingMore) {
+                NativeEmptyState({
+                  icon: $r('app.media.proj_icon_git_branch'),
+                  title: this.query.trim() ? '没有匹配的分支' : '暂无可用分支',
+                  subtitle: this.query.trim()
+                    ? '可调整搜索词，或在下方直接切换当前 checkout。'
+                    : '未在当前仓库中读取到可用分支。',
+                  compact: true
+                })
               }
               ForEach(this.branches.filter((ref: BranchView) => this.match(ref.name)), (ref: BranchView) =>
                 this.row(ref.name, (ref.current ? '当前 · ' : '') + (ref.isRemote ? '远端 · ' : '') +
@@ -484,7 +546,7 @@ export struct ComposerCommandPanel {
               }
             }
           }.width('100%').alignItems(HorizontalAlign.Start)
-        }.layoutWeight(1).width('100%').align(Alignment.TopStart)
+        }.layoutWeight(1).width('100%').align(Alignment.TopStart).edgeEffect(EdgeEffect.Spring, { alwaysEnabled: true })
       }.layoutWeight(1).width('100%').padding({ left: Space.page, right: Space.page, top: Space.xs, bottom: Space.md })
     }.width('100%').height('100%').foregroundColor($r('app.color.ink')).backgroundColor($r('app.color.group'))
   }

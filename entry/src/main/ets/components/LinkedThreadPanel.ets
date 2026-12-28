@@ -1,4 +1,4 @@
-import { FontSize, LineHeight, Radius, Sizes, Space, Weight } from '../common/Theme';
+import { FontSize, LineHeight, Opacity, Radius, Sizes, Space, Weight } from '../common/Theme';
 import { T3Client } from '../services/T3Client';
 import { ChatMessage, ThreadState } from '../protocol/Wire';
 import {
@@ -21,9 +21,11 @@ import {
   resolveExpandedActivityBody,
   TurnWorkGroup
 } from '../protocol/ThreadItems';
+import { ChatSyncPlaceholder } from './ChatSyncPlaceholder';
 import { MarkdownView } from './MarkdownView';
 import { iconForActivityKind } from './ThreadActivity';
 import { AppButton } from './ui/AppButton';
+import { NativeEmptyState, NativeErrorBanner } from './ui/NativeStateView';
 import { StatusBadge } from './ui/StatusBadge';
 import { TopBar } from './ui/TopBar';
 
@@ -350,6 +352,11 @@ export struct LinkedThreadPanel {
       .width('100%')
       .backgroundColor($r('app.color.card'))
       .borderRadius(Radius.tool)
+      .border({ width: Sizes.hairline, color: $r('app.color.border_subtle') })
+      .stateStyles({
+        normal: { .opacity(1) },
+        pressed: { .opacity(Opacity.pressed) }
+      })
       .onClick(() => this.toggleGroup(groupKey))
 
       if (this.expandedGroups[groupKey]) {
@@ -438,78 +445,32 @@ export struct LinkedThreadPanel {
       Scroll(this.scroller) {
         Column({ space: Space.sm }) {
           if (this.loading && this.messages.length === 0) {
-            Column({ space: Space.xs }) {
-              LoadingProgress().width(28).height(28).color($r('app.color.primary'))
-              Text('正在经由「' + (this.target?.viaLabel || '当前环境') + '」读取远端会话…')
-                .fontSize(FontSize.callout)
-                .lineHeight(LineHeight.callout)
-                .fontColor($r('app.color.muted'))
-                .textAlign(TextAlign.Center)
-            }
-            .width('100%')
-            .padding(Space.xl)
-            .alignItems(HorizontalAlign.Center)
+            ChatSyncPlaceholder({
+              ready: true,
+              statusText: this.target?.viaLabel
+                ? '正在经由「' + this.target.viaLabel + '」同步远端会话…'
+                : '正在同步子会话…',
+              errorText: ''
+            })
           }
 
           if (this.failure) {
-            Column({ space: Space.xs }) {
-              Row({ space: Space.xs }) {
-                Text(this.failure.title)
-                  .fontSize(FontSize.body)
-                  .lineHeight(LineHeight.body)
-                  .fontWeight(Weight.semibold)
-                  .fontColor($r('app.color.danger'))
-                  .layoutWeight(1)
-                StatusBadge({
-                  text: this.failure.retryable ? '将自动重试' : '不可读',
-                  tone: this.failure.retryable ? 'warning' : 'danger'
-                })
-              }.width('100%').alignItems(VerticalAlign.Center)
-              Text(this.failure.detail)
-                .fontSize(FontSize.callout)
-                .lineHeight(LineHeight.callout)
-                .fontColor($r('app.color.muted'))
-                .width('100%')
-              if (this.failure.retryable) {
-                Row() {
-                  AppButton({
-                    label: '立即重试',
-                    kind: 'secondary',
-                    compact: true,
-                    onTap: () => this.startSubscription(this.messages.length > 0)
-                  })
-                }.padding({ top: Space.xxs })
-              }
-            }
-            .width('100%')
-            .padding(Space.md)
-            .alignItems(HorizontalAlign.Start)
-            .backgroundColor($r('app.color.card'))
-            .borderRadius(Radius.card)
+            NativeErrorBanner({
+              title: this.failure.title + (this.failure.retryable ? ' · 将自动重试' : ' · 不可读'),
+              message: this.failure.detail,
+              actionLabel: this.failure.retryable ? '立即重试' : '',
+              onAction: () => this.startSubscription(this.messages.length > 0)
+            })
           }
 
           if (this.hasMoreHistory) {
             Column({ space: Space.xs }) {
               if (this.historyError) {
-                Row({ space: Space.xs }) {
-                  Text(this.historyError)
-                    .fontSize(FontSize.caption)
-                    .lineHeight(LineHeight.caption)
-                    .fontColor($r('app.color.danger'))
-                    .layoutWeight(1)
-                  AppButton({
-                    label: '重试',
-                    kind: 'secondary',
-                    compact: true,
-                    disabled: this.loadingOlder,
-                    onTap: () => { void this.loadOlder(); }
-                  })
-                }
-                .width('100%')
-                .padding(Space.sm)
-                .backgroundColor($r('app.color.card'))
-                .borderRadius(Radius.card)
-                .alignItems(VerticalAlign.Center)
+                NativeErrorBanner({
+                  message: this.historyError,
+                  actionLabel: this.loadingOlder ? '' : '重试',
+                  onAction: () => { void this.loadOlder(); }
+                })
               }
               Row() {
                 AppButton({
@@ -525,18 +486,12 @@ export struct LinkedThreadPanel {
           }
 
           if (!this.loading && !this.failure && this.messages.length === 0) {
-            Column() {
-              Text('此会话暂无可显示的消息')
-                .fontSize(FontSize.body)
-                .lineHeight(LineHeight.body)
-                .fontColor($r('app.color.muted'))
-                .textAlign(TextAlign.Center)
-                .width('100%')
-            }
-            .padding(Space.lg)
-            .width('100%')
-            .backgroundColor($r('app.color.card'))
-            .borderRadius(Radius.card)
+            NativeEmptyState({
+              icon: $r('app.media.ui_tab_chats'),
+              title: '此会话暂无可显示的消息',
+              subtitle: '当前远端会话还没有同步到可展示的对话内容。',
+              compact: true
+            })
           }
 
           ForEach(this.messages, (msg: ChatMessage) => {
@@ -584,6 +539,10 @@ export struct LinkedThreadPanel {
               .alignItems(HorizontalAlign.Start)
               .backgroundColor(msg.role === 'user' ? $r('app.color.bubble') : $r('app.color.card'))
               .borderRadius(Radius.card)
+              .border({
+                width: msg.role === 'user' ? 0 : Sizes.hairline,
+                color: $r('app.color.border_subtle')
+              })
               if (this.workMap.afterUser[msg.id]) {
                 this.workGroupCard('afterUser:' + msg.id, this.workMap.afterUser[msg.id])
               }
@@ -604,6 +563,8 @@ export struct LinkedThreadPanel {
       }
       .layoutWeight(1)
       .width('100%')
+      .scrollBar(BarState.Off)
+      .edgeEffect(EdgeEffect.Spring)
       .align(Alignment.TopStart)
 
       // Bottom Read-Only Bar (ReadOnlyComposerBar)
@@ -656,7 +617,7 @@ export struct LinkedThreadPanel {
         .padding({ left: Space.md, right: Space.sm, top: Space.sm, bottom: Space.sm })
         .backgroundColor($r('app.color.card'))
         .borderRadius(Radius.card)
-        .border({ width: Sizes.hairline, color: $r('app.color.separator') })
+        .border({ width: Sizes.hairline, color: $r('app.color.border_subtle') })
         .alignItems(VerticalAlign.Center)
       }
       .width('100%')

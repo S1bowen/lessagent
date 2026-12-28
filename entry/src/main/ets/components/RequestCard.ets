@@ -278,8 +278,10 @@ export struct RequestCard {
       .width('100%')
       .constraintSize({ maxHeight: 160 })
       .scrollable(ScrollDirection.Vertical)
+      .scrollBar(BarState.Auto)
+      .edgeEffect(EdgeEffect.Spring)
       .align(Alignment.TopStart)
-      .padding(Space.xs)
+      .padding({ left: 10, right: 10, top: 8, bottom: 8 })
       .backgroundColor($r('app.color.card'))
       .borderRadius(Radius.tool)
       .border({ width: Sizes.hairline, color: $r('app.color.border_subtle') })
@@ -300,8 +302,10 @@ export struct RequestCard {
         .width('100%')
         .constraintSize({ maxHeight: 160 })
         .scrollable(ScrollDirection.Vertical)
+        .scrollBar(BarState.Auto)
+        .edgeEffect(EdgeEffect.Spring)
         .align(Alignment.TopStart)
-        .padding(Space.xs)
+        .padding({ left: 10, right: 10, top: 8, bottom: 8 })
         .backgroundColor($r('app.color.card'))
         .borderRadius(Radius.tool)
         .border({ width: Sizes.hairline, color: $r('app.color.border_subtle') })
@@ -323,8 +327,10 @@ export struct RequestCard {
       .width('100%')
       .constraintSize({ maxHeight: 240 })
       .scrollable(ScrollDirection.Vertical)
+      .scrollBar(BarState.Auto)
+      .edgeEffect(EdgeEffect.Spring)
       .align(Alignment.TopStart)
-      .padding(Space.xs)
+      .padding({ left: 10, right: 10, top: 8, bottom: 8 })
       .backgroundColor($r('app.color.card'))
       .borderRadius(Radius.tool)
       .border({ width: Sizes.hairline, color: $r('app.color.border_subtle') })
@@ -345,6 +351,8 @@ export struct RequestCard {
         .width('100%')
         .constraintSize({ maxHeight: 120 })
         .scrollable(ScrollDirection.Vertical)
+        .scrollBar(BarState.Auto)
+        .edgeEffect(EdgeEffect.Spring)
         .align(Alignment.TopStart)
         .nestedScroll({
           scrollForward: NestedScrollMode.SELF_FIRST,
@@ -363,6 +371,8 @@ export struct RequestCard {
           .width('100%')
           .constraintSize({ maxHeight: 120 })
           .scrollable(ScrollDirection.Vertical)
+          .scrollBar(BarState.Auto)
+          .edgeEffect(EdgeEffect.Spring)
           .align(Alignment.TopStart)
           .nestedScroll({
             scrollForward: NestedScrollMode.SELF_FIRST,
@@ -371,7 +381,7 @@ export struct RequestCard {
         }
       }
       .width('100%')
-      .padding(Space.xs)
+      .padding({ left: 10, right: 10, top: 8, bottom: 8 })
       .backgroundColor($r('app.color.card'))
       .borderRadius(Radius.tool)
       .border({ width: Sizes.hairline, color: $r('app.color.border_subtle') })
@@ -382,8 +392,10 @@ export struct RequestCard {
       .width('100%')
       .constraintSize({ maxHeight: 160 })
       .scrollable(ScrollDirection.Vertical)
+      .scrollBar(BarState.Auto)
+      .edgeEffect(EdgeEffect.Spring)
       .align(Alignment.TopStart)
-      .padding(Space.xs)
+      .padding({ left: 10, right: 10, top: 8, bottom: 8 })
       .backgroundColor($r('app.color.card'))
       .borderRadius(Radius.tool)
       .border({ width: Sizes.hairline, color: $r('app.color.border_subtle') })
@@ -993,11 +1005,18 @@ export struct RequestCard {
     Column({ space: Space.sm }) {
       if (this.card.kind === 'input') {
         Row({ space: Space.xs }) {
+          Row()
+            .width(7)
+            .height(7)
+            .borderRadius(Radius.full)
+            .backgroundColor($r('app.color.primary'))
+            .flexShrink(0)
+            .accessibilityLevel('no')
           Text('需要你的回答')
             .fontSize(FontSize.callout)
             .lineHeight(LineHeight.callout)
             .fontWeight(Weight.semibold)
-            .fontColor($r('app.color.muted'))
+            .fontColor($r('app.color.ink'))
             .layoutWeight(1)
           if (this.progressBadgeText(this.currentQuestionDisplays()).length > 0) {
             StatusBadge({
@@ -1017,19 +1036,35 @@ export struct RequestCard {
             .fontColor($r('app.color.muted'))
             .width('100%')
         }
-        Divider().color($r('app.color.separator')).strokeWidth(Sizes.hairline)
+        Divider().color($r('app.color.border_subtle')).strokeWidth(Sizes.hairline)
       } else if (this.card.kind === 'approval') {
-        Text('需要审批')
-          .fontSize(FontSize.callout)
-          .fontWeight(Weight.semibold)
-          .fontColor($r('app.color.warning'))
-          .width('100%')
+        Row({ space: Space.xs }) {
+          Row()
+            .width(7)
+            .height(7)
+            .borderRadius(Radius.full)
+            .backgroundColor($r('app.color.warning'))
+            .flexShrink(0)
+            .accessibilityLevel('no')
+          Text('需要审批')
+            .fontSize(FontSize.callout)
+            .lineHeight(LineHeight.callout)
+            .fontWeight(Weight.semibold)
+            .fontColor($r('app.color.warning'))
+            .layoutWeight(1)
+          StatusBadge({
+            text: this.card.pushHooks !== undefined ? '推送钩子' : '安全确认',
+            tone: 'warning'
+          })
+        }
+        .width('100%')
+        .alignItems(VerticalAlign.Center)
         if (this.card.pushHooks !== undefined) {
           Text(PUSH_HOOKS_APPROVAL_QUESTION)
             .fontSize(FontSize.body)
             .lineHeight(LineHeight.body)
             .fontColor($r('app.color.ink'))
-            .fontWeight(Weight.medium)
+            .fontWeight(Weight.semibold)
             .width('100%')
         } else {
           this.approvalBodyParts(
@@ -1037,21 +1072,39 @@ export struct RequestCard {
             FontSize.body,
             LineHeight.body,
             $r('app.color.ink'),
-            Weight.medium
+            Weight.semibold
           )
         }
+        Divider().color($r('app.color.warning_border')).strokeWidth(Sizes.hairline)
       } else {
-        Text('安全输入')
-          .fontSize(FontSize.callout)
-          .fontWeight(Weight.semibold)
-          .fontColor($r('app.color.muted'))
-          .width('100%')
+        Row({ space: Space.xs }) {
+          Row()
+            .width(7)
+            .height(7)
+            .borderRadius(Radius.full)
+            .backgroundColor($r('app.color.primary'))
+            .flexShrink(0)
+            .accessibilityLevel('no')
+          Text('安全输入')
+            .fontSize(FontSize.callout)
+            .lineHeight(LineHeight.callout)
+            .fontWeight(Weight.semibold)
+            .fontColor($r('app.color.ink'))
+            .layoutWeight(1)
+          StatusBadge({
+            text: this.card.secretDelivery === 'file' ? '私密文件' : '私密通道',
+            tone: 'info'
+          })
+        }
+        .width('100%')
+        .alignItems(VerticalAlign.Center)
         Text(this.card.label)
           .fontSize(FontSize.body)
           .lineHeight(LineHeight.body)
           .fontColor($r('app.color.ink'))
-          .fontWeight(Weight.medium)
+          .fontWeight(Weight.semibold)
           .width('100%')
+        Divider().color($r('app.color.border_subtle')).strokeWidth(Sizes.hairline)
       }
       if (this.card.kind === 'secret') {
         if (!this.card.enabled) {
@@ -1080,12 +1133,16 @@ export struct RequestCard {
               Text('来源').fontSize(FontSize.caption).fontColor($r('app.color.muted')).width('100%')
               Flex({ wrap: FlexWrap.Wrap }) {
                 ForEach(this.secretProviders(), (name: string) => {
-                  Button(name, { type: ButtonType.Normal }).constraintSize({ minHeight: 38 }).fontSize(FontSize.callout)
+                  Button(name, { type: ButtonType.Normal, stateEffect: true }).constraintSize({ minHeight: 38 }).fontSize(FontSize.callout)
                     .fontWeight(this.referenceProvider === name ? Weight.semibold : Weight.medium)
                     .margin({ right: Space.xs, bottom: Space.xs })
                     .backgroundColor(this.referenceProvider === name ? $r('app.color.info_bg') : $r('app.color.control'))
                     .fontColor(this.referenceProvider === name ? $r('app.color.primary_text') : $r('app.color.ink'))
-                    .border({ width: Sizes.hairline, color: this.referenceProvider === name ? $r('app.color.primary') : Color.Transparent, radius: Radius.button })
+                    .border({
+                      width: Sizes.hairline,
+                      color: this.referenceProvider === name ? $r('app.color.primary') : $r('app.color.border_subtle'),
+                      radius: Radius.button
+                    })
                     .borderRadius(Radius.button)
                     .onClick(() => this.referenceProvider = name)
                 })
@@ -1095,7 +1152,7 @@ export struct RequestCard {
             }
             TextInput({ placeholder: '引用路径（不会发送秘密值本身）', text: this.referencePath })
               .enableAutoFill(false).fontSize(FontSize.body).constraintSize({ minHeight: 44 })
-              .backgroundColor($r('app.color.input_bg')).border({ width: 1, color: $r('app.color.input_border') })
+              .backgroundColor($r('app.color.input_bg')).border({ width: Sizes.hairline, color: $r('app.color.input_border') })
               .borderRadius(Radius.button).onChange((value: string) => this.referencePath = value)
             AppButton({ label: '使用引用提交', kind: 'primary', compact: true, fill: true,
               disabled: this.busy || this.submitted || !this.referenceProvider.trim() || !this.referencePath.trim(),
@@ -1119,7 +1176,7 @@ export struct RequestCard {
                       .enableAutoFill(false)
                       .enabled(!this.busy && !this.submitted)
                       .fontSize(FontSize.body).constraintSize({ minHeight: 44 })
-                      .backgroundColor($r('app.color.input_bg')).border({ width: 1, color: $r('app.color.input_border') })
+                      .backgroundColor($r('app.color.input_bg')).border({ width: Sizes.hairline, color: $r('app.color.input_border') })
                       .borderRadius(Radius.button)
                       .onChange((value: string) => this.setSecretFieldText(field.name, value))
                   } else {
@@ -1128,7 +1185,7 @@ export struct RequestCard {
                       .enableAutoFill(false)
                       .enabled(!this.busy && !this.submitted)
                       .fontSize(FontSize.body).constraintSize({ minHeight: 44 })
-                      .backgroundColor($r('app.color.input_bg')).border({ width: 1, color: $r('app.color.input_border') })
+                      .backgroundColor($r('app.color.input_bg')).border({ width: Sizes.hairline, color: $r('app.color.input_border') })
                       .borderRadius(Radius.button)
                       .onChange((value: string) => this.setSecretFieldText(field.name, value))
                   }
@@ -1150,7 +1207,7 @@ export struct RequestCard {
               .enableAutoFill(false)
               .enabled(!this.busy && !this.submitted)
               .fontSize(FontSize.body).constraintSize({ minHeight: 44 })
-              .backgroundColor($r('app.color.input_bg')).border({ width: 1, color: $r('app.color.input_border') })
+              .backgroundColor($r('app.color.input_bg')).border({ width: Sizes.hairline, color: $r('app.color.input_border') })
               .borderRadius(Radius.button).onChange((value: string) => this.secretValue = value)
             AppButton({ label: '安全提交', kind: 'primary', compact: true, fill: true,
               disabled: this.busy || this.submitted || this.secretValue.trim().length === 0,
@@ -1467,7 +1524,7 @@ export struct RequestCard {
                 .placeholderColor($r('app.color.placeholder'))
                 .backgroundColor($r('app.color.input_bg'))
                 .border({
-                  width: 1,
+                  width: this.hasCustomText(display.question) ? 1.5 : Sizes.hairline,
                   color: this.hasCustomText(display.question) ? $r('app.color.primary') : $r('app.color.input_border')
                 })
                 .borderRadius(Radius.button)
@@ -1538,15 +1595,34 @@ export struct RequestCard {
         Text('此请求不可恢复，请停止后重新发起任务').fontSize(FontSize.caption).fontColor($r('app.color.muted'))
       }
       if (this.status) {
-        Text(this.status)
-          .fontSize(FontSize.callout)
-          .lineHeight(LineHeight.callout)
-          .fontColor(this.statusColorOf())
-          .width('100%')
+        Row({ space: Space.xs }) {
+          StatusBadge({
+            text: this.submitted ? '已提交' : '提示',
+            tone: this.submitted ? 'success' : 'danger'
+          })
+          Text(this.status)
+            .fontSize(FontSize.callout)
+            .lineHeight(LineHeight.callout)
+            .fontWeight(Weight.medium)
+            .fontColor(this.statusColorOf())
+            .layoutWeight(1)
+        }
+        .width('100%')
+        .padding({ left: 10, right: 10, top: 8, bottom: 8 })
+        .alignItems(VerticalAlign.Center)
+        .backgroundColor(this.submitted ? $r('app.color.success_bg') : $r('app.color.danger_bg'))
+        .borderRadius(Radius.tool)
+        .border({
+          width: Sizes.hairline,
+          color: this.submitted ? $r('app.color.border_subtle') : $r('app.color.danger_border')
+        })
       }
     }.padding(Space.md).width('100%').alignItems(HorizontalAlign.Start)
       .backgroundColor(this.card.kind === 'approval' ? $r('app.color.warning_bg') : $r('app.color.card'))
       .foregroundColor($r('app.color.ink')).borderRadius(Radius.card)
-      .border({ width: 1, color: this.card.kind === 'approval' ? $r('app.color.warning_border') : $r('app.color.border') })
+      .border({
+        width: Sizes.hairline,
+        color: this.card.kind === 'approval' ? $r('app.color.warning_border') : $r('app.color.border_subtle')
+      })
   }
 }

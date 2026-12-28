@@ -205,39 +205,84 @@ export struct SecretPasteSheet {
       Scroll() {
         Column({ space: 0 }) {
           if (this.detectedKind.length > 0) {
-            Row({ space: Space.xs }) {
-              StatusBadge({ text: this.detectedKind, tone: 'warning' })
+            Column({ space: 6 }) {
+              Row({ space: Space.xs }) {
+                StatusBadge({ text: this.detectedKind, tone: 'warning' })
+                Text('检测到疑似密钥')
+                  .fontSize(FontSize.callout)
+                  .lineHeight(LineHeight.callout)
+                  .fontWeight(Weight.semibold)
+                  .fontColor($r('app.color.warning'))
+                  .layoutWeight(1)
+              }
+              .width('100%')
+              .alignItems(VerticalAlign.Center)
               Text('建议使用私密文件保存，避免密钥明文进入聊天。')
                 .fontSize(FontSize.caption)
                 .lineHeight(LineHeight.caption)
                 .fontColor($r('app.color.muted'))
-                .layoutWeight(1)
-            }
-            .width('100%')
-            .padding({ left: Space.xxs, right: Space.xxs, top: Space.xs, bottom: Space.xxs })
-            .alignItems(VerticalAlign.Center)
-          }
-
-          Text('密钥仅发往专用接口保存在仅所有者可读的私密文件中，供当前会话智能体命令在 24 小时内使用；不会进入聊天、草稿或本地配置，切到后台自动清空。')
-            .fontSize(FontSize.callout)
-            .lineHeight(LineHeight.callout)
-            .fontColor($r('app.color.muted'))
-            .padding({ left: Space.xxs, right: Space.xxs, top: Space.xs })
-            .width('100%')
-
-          if (!this.canStoreValue) {
-            Column() {
-              Text('当前连接缺少操作权限（orchestration:operate），无法保存密钥。')
-                .fontSize(FontSize.callout)
-                .lineHeight(LineHeight.callout)
-                .fontColor($r('app.color.warning'))
                 .width('100%')
             }
             .width('100%')
-            .padding(Space.sm)
-            .margin({ top: Space.sm })
+            .padding({ left: 14, right: 14, top: 12, bottom: 12 })
+            .margin({ top: Space.xs })
+            .alignItems(HorizontalAlign.Start)
             .backgroundColor($r('app.color.warning_bg'))
-            .borderRadius(Radius.button)
+            .borderRadius(Radius.card)
+            .border({ width: Sizes.hairline, color: $r('app.color.warning_border') })
+          }
+
+          Column({ space: 6 }) {
+            Row({ space: Space.xs }) {
+              StatusBadge({ text: '私密文件隔离', tone: 'info' })
+              Text('24 小时有效 · 切后台自动清空')
+                .fontSize(FontSize.caption)
+                .lineHeight(LineHeight.caption)
+                .fontWeight(Weight.medium)
+                .fontColor($r('app.color.muted'))
+                .layoutWeight(1)
+            }
+            .width('100%')
+            .alignItems(VerticalAlign.Center)
+            Text('密钥仅发往专用接口保存在仅所有者可读的私密文件中，供当前会话智能体命令在 24 小时内使用；不会进入聊天、草稿或本地配置，切到后台自动清空。')
+              .fontSize(FontSize.caption)
+              .lineHeight(LineHeight.caption)
+              .fontColor($r('app.color.muted'))
+              .width('100%')
+          }
+          .width('100%')
+          .padding({ left: 14, right: 14, top: 12, bottom: 12 })
+          .margin({ top: Space.xs })
+          .alignItems(HorizontalAlign.Start)
+          .backgroundColor($r('app.color.card'))
+          .borderRadius(Radius.card)
+          .border({ width: Sizes.hairline, color: $r('app.color.border_subtle') })
+
+          if (!this.canStoreValue) {
+            Column({ space: 6 }) {
+              Row({ space: Space.xs }) {
+                StatusBadge({ text: '缺少权限', tone: 'warning' })
+                Text('无法保存密钥')
+                  .fontSize(FontSize.callout)
+                  .lineHeight(LineHeight.callout)
+                  .fontWeight(Weight.semibold)
+                  .fontColor($r('app.color.warning'))
+                  .layoutWeight(1)
+              }
+              .width('100%')
+              .alignItems(VerticalAlign.Center)
+              Text('当前连接缺少操作权限（orchestration:operate），无法保存密钥。')
+                .fontSize(FontSize.caption)
+                .lineHeight(LineHeight.caption)
+                .fontColor($r('app.color.muted'))
+                .width('100%')
+            }
+            .width('100%')
+            .padding({ left: 14, right: 14, top: 12, bottom: 12 })
+            .margin({ top: Space.sm })
+            .alignItems(HorizontalAlign.Start)
+            .backgroundColor($r('app.color.warning_bg'))
+            .borderRadius(Radius.card)
             .border({ width: Sizes.hairline, color: $r('app.color.warning_border') })
           }
 
@@ -288,7 +333,7 @@ export struct SecretPasteSheet {
                     .width('100%')
                   Flex({ wrap: FlexWrap.Wrap }) {
                     ForEach(this.secretProviders, (name: string) => {
-                      Button(name, { type: ButtonType.Normal })
+                      Button(name, { type: ButtonType.Normal, stateEffect: true })
                         .constraintSize({ minHeight: 38 })
                         .fontSize(FontSize.callout)
                         .fontWeight(this.effectiveProvider() === name ? Weight.semibold : Weight.medium)
@@ -297,7 +342,7 @@ export struct SecretPasteSheet {
                         .fontColor(this.effectiveProvider() === name ? $r('app.color.primary_text') : $r('app.color.ink'))
                         .border({
                           width: Sizes.hairline,
-                          color: this.effectiveProvider() === name ? $r('app.color.primary') : Color.Transparent,
+                          color: this.effectiveProvider() === name ? $r('app.color.primary') : $r('app.color.border_subtle'),
                           radius: Radius.button
                         })
                         .borderRadius(Radius.button)
@@ -328,7 +373,7 @@ export struct SecretPasteSheet {
                   .constraintSize({ minHeight: 44 })
                   .width('100%')
                   .backgroundColor($r('app.color.input_bg'))
-                  .border({ width: 1, color: $r('app.color.input_border') })
+                  .border({ width: Sizes.hairline, color: $r('app.color.input_border') })
                   .borderRadius(Radius.button)
                   .accessibilityText('密钥引用路径输入框')
                   .onChange((value: string) => {
@@ -363,8 +408,8 @@ export struct SecretPasteSheet {
                   .width('100%')
                   .backgroundColor($r('app.color.input_bg'))
                   .border({
-                    width: 1,
-                    color: this.isOverCharLimit() ? $r('app.color.danger') : $r('app.color.input_border')
+                    width: Sizes.hairline,
+                    color: this.isOverCharLimit() ? $r('app.color.danger_border') : $r('app.color.input_border')
                   })
                   .borderRadius(Radius.button)
                   .accessibilityText('密钥值输入框')
@@ -394,18 +439,30 @@ export struct SecretPasteSheet {
           }
 
           if (this.error.length > 0) {
-            Column() {
+            Column({ space: 6 }) {
+              Row({ space: Space.xs }) {
+                StatusBadge({ text: '保存失败', tone: 'danger' })
+                Text('请检查后重试')
+                  .fontSize(FontSize.callout)
+                  .lineHeight(LineHeight.callout)
+                  .fontWeight(Weight.semibold)
+                  .fontColor($r('app.color.danger'))
+                  .layoutWeight(1)
+              }
+              .width('100%')
+              .alignItems(VerticalAlign.Center)
               Text(this.error)
-                .fontSize(FontSize.callout)
-                .lineHeight(LineHeight.callout)
-                .fontColor($r('app.color.danger'))
+                .fontSize(FontSize.caption)
+                .lineHeight(LineHeight.caption)
+                .fontColor($r('app.color.muted'))
                 .width('100%')
             }
             .width('100%')
-            .padding(Space.sm)
+            .padding({ left: 14, right: 14, top: 12, bottom: 12 })
             .margin({ top: Space.sm })
+            .alignItems(HorizontalAlign.Start)
             .backgroundColor($r('app.color.danger_bg'))
-            .borderRadius(Radius.button)
+            .borderRadius(Radius.card)
             .border({ width: Sizes.hairline, color: $r('app.color.danger_border') })
           }
 
@@ -437,6 +494,8 @@ export struct SecretPasteSheet {
       }
       .width('100%')
       .layoutWeight(1)
+      .scrollBar(BarState.Auto)
+      .edgeEffect(EdgeEffect.Spring)
       .align(Alignment.TopStart)
     }
     .width('100%')

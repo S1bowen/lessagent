@@ -3,6 +3,7 @@ import { IconButton } from './ui/IconButton';
 import { GroupCard } from './ui/GroupCard';
 import { FormRow } from './ui/FormRow';
 import { AppButton } from './ui/AppButton';
+import { NativeEmptyState, NativeErrorBanner, NativeLoadingSkeleton } from './ui/NativeStateView';
 import { StatusBadge, BadgeTone } from './ui/StatusBadge';
 import { FontSize, LineHeight, Radius, Sizes, Space, Weight } from '../common/Theme';
 import { LinkedEnvironmentsSection, LinkedEnvironmentGroup } from './LinkedEnvironmentsSection';
@@ -114,6 +115,14 @@ export struct ConnectionsPanel {
       }
       Scroll() {
         Column({ space: 0 }) {
+          if (this.error) {
+            Column() {
+              NativeErrorBanner({
+                title: '连接操作失败',
+                message: this.error
+              })
+            }.width('100%').padding({ top: Space.sm })
+          }
           if (this.cloudConfigured) {
             GroupCard() {
               FormRow({
@@ -130,39 +139,31 @@ export struct ConnectionsPanel {
             }
           }
           if (!this.initialized) {
-            GroupCard() {
-              Column({ space: Space.xs }) {
-                Text('连接记录未加载，请解锁后重试。')
-                  .fontSize(FontSize.body).lineHeight(LineHeight.body).fontColor($r('app.color.muted')).width('100%')
-                AppButton({
-                  label: '重试加载',
-                  kind: 'secondary',
-                  compact: true,
-                  disabled: this.busy,
-                  onTap: () => { void this.perform(this.onInitialize); }
+            Column() {
+              if (this.busy) {
+                NativeLoadingSkeleton({ variant: 'cards', label: '正在同步环境连接…', rows: 3 })
+              } else {
+                NativeEmptyState({
+                  icon: $r('app.media.ui_env_desktop'),
+                  title: '连接记录未加载',
+                  subtitle: '请解锁设备凭据后重新加载已保存的环境连接。',
+                  actionLabel: '重试加载',
+                  actionKind: 'secondary',
+                  onAction: () => { void this.perform(this.onInitialize); }
                 })
               }
-              .width('100%')
-              .alignItems(HorizontalAlign.Start)
-              .padding({ left: 14, right: 14, top: Space.xs, bottom: Space.xs })
-              .constraintSize({ minHeight: Sizes.formRowMin })
-              .justifyContent(FlexAlign.Center)
-            }
-          } else if (!this.entries.length) {
-            GroupCard() {
-              Column({ space: Space.sm }) {
-                Column() {
-                  Image($r('app.media.ui_globe')).width(24).height(24).accessibilityLevel('no')
-                }.width(48).height(48).justifyContent(FlexAlign.Center).alignItems(HorizontalAlign.Center)
-                  .backgroundColor($r('app.color.control')).borderRadius(24)
-                Text('还没有连接环境\n点右上角 + 添加一个')
-                  .fontSize(FontSize.body).lineHeight(LineHeight.body)
-                  .fontColor($r('app.color.muted')).textAlign(TextAlign.Center)
-              }
-              .width('100%')
-              .padding({ left: 14, right: 14, top: Space.lg, bottom: Space.lg })
-              .alignItems(HorizontalAlign.Center)
-            }
+            }.width('100%').padding({ top: Space.sm })
+          } else if (!this.entries.some((e: EnvironmentEntry) => !e.deleting)) {
+            Column() {
+              NativeEmptyState({
+                icon: $r('app.media.ui_globe'),
+                title: '还没有连接环境',
+                subtitle: '添加局域网、Tailnet 或 T3 Connect 托管环境，随时从手机管理电脑端任务。',
+                actionLabel: '添加环境',
+                actionKind: 'primary',
+                onAction: () => { if (this.initialized && !this.busy) this.onAdd(); }
+              })
+            }.width('100%').padding({ top: Space.sm })
           }
 
           if (this.entries.some((e: EnvironmentEntry) => !e.deleting)) {
@@ -199,7 +200,12 @@ export struct ConnectionsPanel {
                         }
                       }.width('100%').alignItems(HorizontalAlign.Start)
                     }.layoutWeight(1).backgroundColor(Color.Transparent).fontColor($r('app.color.ink'))
-                      .padding(0).enabled(!this.busy).accessibilityText('管理 ' + entry.label).onClick(() => this.expand(entry))
+                      .padding(0).enabled(!this.busy).accessibilityText('管理 ' + entry.label)
+                      .stateStyles({
+                        normal: { .opacity(1) },
+                        pressed: { .opacity(0.72) }
+                      })
+                      .onClick(() => this.expand(entry))
                     Toggle({ type: ToggleType.Switch, isOn: entry.enabled })
                       .selectedColor($r('app.color.primary')).switchPointColor(Color.White)
                       .enabled(!this.busy)
@@ -361,7 +367,12 @@ export struct ConnectionsPanel {
                       }.width('100%').padding({ top: Space.xxs })
                     }.width('100%').padding({ left: 14, right: 14, bottom: 14 }).alignItems(HorizontalAlign.Start)
                   }
-                }.width('100%').backgroundColor($r('app.color.card')).borderRadius(Radius.card).clip(true)
+                }
+                .width('100%')
+                .backgroundColor($r('app.color.card'))
+                .borderRadius(Radius.card)
+                .border({ width: Sizes.hairline, color: $r('app.color.border_subtle') })
+                .clip(true)
               }, (entry: EnvironmentEntry) => environmentRouteKey(entry) + ':' + (entry.enabled ? '1' : '0') + ':' +
                 (this.readyMap[entry.localId] ? '1' : '0') + ':' + (this.approvalCodes[entry.localId] || '') + ':' +
                 (this.statuses[entry.localId] || '') + ':' +
@@ -407,10 +418,6 @@ export struct ConnectionsPanel {
           })
           PullRequestRoutingSettings({ entries: this.entries.filter((entry: EnvironmentEntry) => entry.kind === 'bearer'),
             initialized: this.initialized, onChange: this.onRouting })
-          if (this.error) {
-            Text(this.error).fontSize(FontSize.callout).lineHeight(LineHeight.callout).fontColor($r('app.color.danger'))
-              .padding({ left: Space.xxs, right: Space.xxs, top: Space.sm }).width('100%')
-          }
         }.width('100%').alignItems(HorizontalAlign.Start).padding({ left: Space.sm, right: Space.sm, bottom: Space.lg })
       }.width('100%').layoutWeight(1).align(Alignment.TopStart).edgeEffect(EdgeEffect.Spring, { alwaysEnabled: true })
     }.width('100%').height('100%').backgroundColor($r('app.color.group')).foregroundColor($r('app.color.ink'))

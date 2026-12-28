@@ -1,8 +1,7 @@
 import { TopBar } from './ui/TopBar';
-import { GroupCard } from './ui/GroupCard';
-import { FormRow } from './ui/FormRow';
 import { AppButton } from './ui/AppButton';
 import { SectionHeader } from './ui/SectionHeader';
+import { NativeEmptyState, NativeErrorBanner, NativeLoadingSkeleton } from './ui/NativeStateView';
 import { FontSize, LineHeight, Radius, Sizes, Space, Weight } from '../common/Theme';
 import { EnvironmentEntry } from '../protocol/Environment';
 import { ArchiveProjectGroup, ScopedThread, relativeTime } from '../protocol/Projects';
@@ -16,6 +15,7 @@ export struct ArchivePanel {
   @Prop sortOrder: string = 'newest';
   @Prop loading: boolean = false;
   @Prop busy: boolean = false;
+  @Prop error: string = '';
   @Prop nowMs: number = Date.now();
   onBack: () => void = () => {};
   onEnvironment: (environmentId: string) => void = () => {};
@@ -45,6 +45,10 @@ export struct ArchivePanel {
     .padding({ left: 14, right: 14, top: Space.xs, bottom: Space.xs })
     .backgroundColor($r('app.color.card'))
     .border({ width: { top: isFirst ? 0 : Sizes.hairline }, color: { top: $r('app.color.separator') } })
+    .stateStyles({
+      normal: { .opacity(1) },
+      pressed: { .opacity(0.72) }
+    })
     .onClick(() => this.onOpen(thread))
     .bindContextMenu(this.menu(thread), ResponseType.LongPress)
   }
@@ -81,9 +85,12 @@ export struct ArchivePanel {
           return { value: entry.label } as SelectOption;
         }))).value(this.environments.find((entry: EnvironmentEntry) => entry.environmentId === this.environmentId)?.label || '所有环境')
           .height(38).font({ size: FontSize.caption }).backgroundColor($r('app.color.card')).fontColor($r('app.color.ink'))
+          .border({ width: Sizes.hairline, color: $r('app.color.border_subtle') })
+          .borderRadius(Radius.button)
           .onSelect((index: number) => this.onEnvironment(index === 0 ? '' : (this.environments[index - 1]?.environmentId || '')))
         TextInput({ placeholder: '搜索归档会话', text: this.query }).layoutWeight(1).height(38)
           .fontSize(FontSize.callout).backgroundColor($r('app.color.card')).borderRadius(Radius.button)
+          .border({ width: Sizes.hairline, color: $r('app.color.border_subtle') })
           .padding({ left: Space.sm, right: Space.sm })
           .onChange((value: string) => this.onQuery(value)).accessibilityText('搜索归档会话')
         AppButton({
@@ -94,29 +101,57 @@ export struct ArchivePanel {
         })
       }.width('100%').padding({ left: Space.sm, right: Space.sm, top: Space.xxs, bottom: Space.xs })
 
-      if (this.loading) {
-        Row({ space: Space.xs }) {
-          LoadingProgress().width(18).height(18).color($r('app.color.muted'))
-          Text('正在加载归档').fontSize(FontSize.callout).fontColor($r('app.color.muted'))
-        }.width('100%').padding(Space.md)
+      if (this.error) {
+        Column() {
+          NativeErrorBanner({
+            title: '加载归档失败',
+            message: this.error,
+            actionLabel: this.loading ? '' : '重试',
+            onAction: () => this.onRefresh()
+          })
+        }.width('100%').padding({ left: Space.sm, right: Space.sm, bottom: Space.xs })
+      }
+
+      if (this.loading && this.groups.length > 0) {
+        Row({ space: 6 }) {
+          LoadingProgress().width(14).height(14).color($r('app.color.muted'))
+          Text('正在刷新归档…').fontSize(FontSize.caption).lineHeight(LineHeight.caption).fontColor($r('app.color.muted'))
+        }
+        .padding({ left: 10, right: 12, top: 5, bottom: 5 })
+        .margin({ bottom: Space.xs })
+        .backgroundColor($r('app.color.control'))
+        .borderRadius(Radius.full)
+        .alignItems(VerticalAlign.Center)
       }
 
       List({ space: 0 }) {
-        if (this.groups.length === 0 && !this.loading) {
+        if (this.loading && this.groups.length === 0) {
           ListItem() {
             Column() {
-              GroupCard() {
-                FormRow({
-                  kind: 'value',
-                  label: this.query || this.environmentId ? '没有匹配的归档会话' : '没有归档会话',
-                  subtitle: '归档的会话会出现在这里。',
-                  value: '',
-                  valueMuted: true,
-                  chevron: false,
-                  isFirst: true
-                })
-              }
-            }.padding({ left: Space.sm, right: Space.sm })
+              NativeLoadingSkeleton({ variant: 'list', label: '正在加载归档会话…', rows: 4 })
+            }.width('100%').padding({ left: Space.sm, right: Space.sm })
+          }
+        } else if (this.groups.length === 0 && !this.loading) {
+          ListItem() {
+            Column() {
+              NativeEmptyState({
+                icon: this.query || this.environmentId ? $r('app.media.ui_search') : $r('app.media.ui_folder'),
+                title: this.query || this.environmentId ? '没有匹配的归档会话' : '没有归档会话',
+                subtitle: this.query || this.environmentId
+                  ? '尝试调整环境筛选或清空搜索关键词。'
+                  : '归档的会话会出现在这里，左滑或长按可恢复或删除。',
+                actionLabel: this.query || this.environmentId ? '清除筛选' : '刷新',
+                actionKind: 'secondary',
+                onAction: () => {
+                  if (this.query || this.environmentId) {
+                    if (this.query) this.onQuery('');
+                    if (this.environmentId) this.onEnvironment('');
+                  } else {
+                    this.onRefresh();
+                  }
+                }
+              })
+            }.width('100%').padding({ left: Space.sm, right: Space.sm, top: Space.xs })
           }
         }
         ForEach(this.groups, (group: ArchiveProjectGroup) => {
@@ -131,6 +166,15 @@ export struct ArchivePanel {
                 this.row(thread, index === 0)
               }
               .margin({ left: Space.sm, right: Space.sm })
+              .border({
+                width: {
+                  top: index === 0 ? Sizes.hairline : 0,
+                  bottom: index === group.threads.length - 1 ? Sizes.hairline : 0,
+                  left: Sizes.hairline,
+                  right: Sizes.hairline
+                },
+                color: $r('app.color.border_subtle')
+              })
               .borderRadius({
                 topLeft: index === 0 ? Radius.card : 0,
                 topRight: index === 0 ? Radius.card : 0,
@@ -142,7 +186,12 @@ export struct ArchivePanel {
             .swipeAction({ end: this.swipe(thread), edgeEffect: SwipeEdgeEffect.Spring })
           }, (thread: ScopedThread) => thread.localId + ':' + thread.id)
         }, (group: ArchiveProjectGroup) => group.key)
-      }.width('100%').layoutWeight(1).padding({ bottom: Space.lg })
+      }
+      .width('100%')
+      .layoutWeight(1)
+      .padding({ bottom: Space.lg })
+      .divider({ strokeWidth: 0, color: Color.Transparent })
+      .edgeEffect(EdgeEffect.Spring, { alwaysEnabled: true })
     }.width('100%').height('100%').foregroundColor($r('app.color.ink')).backgroundColor($r('app.color.group'))
   }
 }

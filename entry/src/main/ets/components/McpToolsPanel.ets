@@ -10,7 +10,7 @@ import {
 import { McpGatewayServersResult, McpGatewayServerView } from '../protocol/McpGateway';
 import { AppButton } from './ui/AppButton';
 import { FormRow } from './ui/FormRow';
-import { GroupCard } from './ui/GroupCard';
+import { NativeEmptyState, NativeErrorBanner, NativeLoadingSkeleton } from './ui/NativeStateView';
 import { BadgeTone, StatusBadge } from './ui/StatusBadge';
 import { TopBar } from './ui/TopBar';
 
@@ -454,6 +454,28 @@ export struct McpToolsPanel {
   }
 
   @Builder
+  SectionTitle(title: string) {
+    Text(title)
+      .fontSize(FontSize.caption)
+      .lineHeight(LineHeight.caption)
+      .fontColor($r('app.color.muted'))
+      .padding({ left: Space.xxs, right: Space.xxs, top: Space.sm, bottom: 5 })
+      .width('100%')
+  }
+
+  @Builder
+  SectionFootnote(text: string) {
+    if (text.length > 0) {
+      Text(text)
+        .fontSize(FontSize.caption)
+        .lineHeight(LineHeight.caption)
+        .fontColor($r('app.color.muted'))
+        .padding({ left: 6, right: 6, top: 6 })
+        .width('100%')
+    }
+  }
+
+  @Builder
   GatewayEnabledBadge() {
     StatusBadge({
       text: this.gatewayEnabled() ? '已启用' : '未启用',
@@ -483,135 +505,174 @@ export struct McpToolsPanel {
       Scroll() {
         Column({ space: Space.xs }) {
           if (this.localError.length > 0) {
-            Text(this.localError)
-              .fontSize(FontSize.callout)
-              .lineHeight(LineHeight.callout)
-              .fontColor($r('app.color.danger'))
-              .width('100%')
-              .padding({ left: Space.sm, right: Space.sm, top: Space.xs, bottom: Space.xs })
-              .backgroundColor($r('app.color.danger_bg'))
-              .borderRadius(Radius.tool)
-          }
-
-          GroupCard({
-            title: 'MCP 网关',
-            footnote: this.canManageProviders
-              ? '管理当前环境通过 MCP 网关暴露的 OAuth 登录状态。'
-              : '当前凭据缺少 providers:manage 权限，仅可只读查看网关状态。'
-          }) {
-            FormRow({
-              label: '网关状态',
-              kind: 'custom',
-              isFirst: true,
-              trailing: () => { this.GatewayEnabledBadge(); }
+            NativeErrorBanner({
+              title: '操作未完成',
+              message: this.localError,
+              actionLabel: this.anyBusy() ? '' : '重试刷新',
+              onAction: () => { this.handleRefresh(); }
             })
+          }
+
+          if (
+            this.loading &&
+            this.environmentGatewayServers().length === 0 &&
+            this.toolMcpServers().length === 0 &&
+            this.toolSkills().length === 0 &&
+            this.agentMcpServers.length === 0
+          ) {
+            NativeLoadingSkeleton({ variant: 'cards', label: '正在检查 MCP 服务与工具…', rows: 3 })
+          } else {
+            this.SectionTitle('MCP 网关')
+            Column() {
+              FormRow({
+                label: '网关状态',
+                kind: 'custom',
+                isFirst: true,
+                trailing: () => { this.GatewayEnabledBadge(); }
+              })
+              if (this.environmentGatewayServers().length > 0) {
+                ForEach(
+                  this.environmentGatewayServers(),
+                  (server: McpGatewayServerView, index: number) => {
+                    this.GatewayServerRow(server, false, '')
+                  },
+                  (server: McpGatewayServerView, index: number) => 'env:' + server.name + ':' + String(index)
+                )
+              }
+            }
+            .width('100%')
+            .backgroundColor($r('app.color.card'))
+            .borderRadius(Radius.card)
+            .border({ width: Sizes.hairline, color: $r('app.color.border_subtle') })
+            .clip(true)
+
             if (this.environmentGatewayServers().length === 0) {
-              Text(this.loading ? '正在检查 MCP 服务…' : '当前环境未配置 MCP 服务')
-                .fontSize(FontSize.callout)
-                .lineHeight(LineHeight.callout)
-                .fontColor($r('app.color.muted'))
-                .width('100%')
-                .padding({ left: 14, right: 14, top: Space.sm, bottom: Space.sm })
-                .border({ width: { top: Sizes.hairline }, color: { top: $r('app.color.separator') } })
-            } else {
-              ForEach(
-                this.environmentGatewayServers(),
-                (server: McpGatewayServerView, index: number) => {
-                  this.GatewayServerRow(server, false, '')
-                },
-                (server: McpGatewayServerView, index: number) => 'env:' + server.name + ':' + String(index)
-              )
+              if (this.loading) {
+                NativeLoadingSkeleton({ variant: 'list', label: '正在检查 MCP 服务…', rows: 2 })
+              } else {
+                NativeEmptyState({
+                  icon: $r('app.media.ui_tool_t3'),
+                  title: '当前环境未配置 MCP 服务',
+                  subtitle: '配置 MCP 网关后可在此查看或管理 OAuth 登录状态。',
+                  compact: true
+                })
+              }
             }
-          }
+            this.SectionFootnote(
+              this.canManageProviders
+                ? '管理当前环境通过 MCP 网关暴露的 OAuth 登录状态。'
+                : '当前凭据缺少 providers:manage 权限，仅可只读查看网关状态。'
+            )
 
-          if (this.hasMatchedProjectGateway()) {
-            GroupCard({ title: this.projectGatewaySectionTitle() }) {
-              ForEach(
-                this.projectGatewayServers(),
-                (server: McpGatewayServerView, index: number) => {
-                  this.GatewayServerRow(server, index === 0, this.projectGatewayId())
-                },
-                (server: McpGatewayServerView, index: number) => 'proj:' + server.name + ':' + String(index)
-              )
+            if (this.hasMatchedProjectGateway()) {
+              this.SectionTitle(this.projectGatewaySectionTitle())
+              Column() {
+                ForEach(
+                  this.projectGatewayServers(),
+                  (server: McpGatewayServerView, index: number) => {
+                    this.GatewayServerRow(server, index === 0, this.projectGatewayId())
+                  },
+                  (server: McpGatewayServerView, index: number) => 'proj:' + server.name + ':' + String(index)
+                )
+              }
+              .width('100%')
+              .backgroundColor($r('app.color.card'))
+              .borderRadius(Radius.card)
+              .border({ width: Sizes.hairline, color: $r('app.color.border_subtle') })
+              .clip(true)
             }
-          }
 
-          GroupCard({
-            title: '会话 MCP 服务',
-            footnote: this.threadToolsFootnote()
-          }) {
+            this.SectionTitle('会话 MCP 服务')
             if (this.toolMcpServers().length === 0) {
-              Text('暂无可切换的 MCP 服务')
-                .fontSize(FontSize.callout)
-                .lineHeight(LineHeight.callout)
-                .fontColor($r('app.color.muted'))
-                .width('100%')
-                .padding({ left: 14, right: 14, top: Space.sm, bottom: Space.sm })
+              NativeEmptyState({
+                icon: $r('app.media.ui_tool_cmd'),
+                title: '暂无可切换的 MCP 服务',
+                subtitle: this.threadToolsFootnote(),
+                compact: true
+              })
             } else {
-              ForEach(
-                this.toolMcpServers(),
-                (server: AgentToolsMcpServer, index: number) => {
-                  FormRow({
-                    label: server.name,
-                    subtitle: this.toolServerSubtitle(server),
-                    kind: 'switch',
-                    checked: server.enabled,
-                    disabled: !this.canToggleThreadTools() || this.anyBusy(),
-                    isFirst: index === 0,
-                    onToggle: (on: boolean) => { this.handleToggleMcpServer(server.name, on); }
-                  })
-                },
-                (server: AgentToolsMcpServer, index: number) => 'tool-mcp:' + server.name + ':' + String(index)
-              )
+              Column() {
+                ForEach(
+                  this.toolMcpServers(),
+                  (server: AgentToolsMcpServer, index: number) => {
+                    FormRow({
+                      label: server.name,
+                      subtitle: this.toolServerSubtitle(server),
+                      kind: 'switch',
+                      checked: server.enabled,
+                      disabled: !this.canToggleThreadTools() || this.anyBusy(),
+                      isFirst: index === 0,
+                      onToggle: (on: boolean) => { this.handleToggleMcpServer(server.name, on); }
+                    })
+                  },
+                  (server: AgentToolsMcpServer, index: number) => 'tool-mcp:' + server.name + ':' + String(index)
+                )
+              }
+              .width('100%')
+              .backgroundColor($r('app.color.card'))
+              .borderRadius(Radius.card)
+              .border({ width: Sizes.hairline, color: $r('app.color.border_subtle') })
+              .clip(true)
+              this.SectionFootnote(this.threadToolsFootnote())
             }
-          }
 
-          GroupCard({ title: '会话技能' }) {
+            this.SectionTitle('会话技能')
             if (this.toolSkills().length === 0) {
-              Text('暂无可用技能')
-                .fontSize(FontSize.callout)
-                .lineHeight(LineHeight.callout)
-                .fontColor($r('app.color.muted'))
-                .width('100%')
-                .padding({ left: 14, right: 14, top: Space.sm, bottom: Space.sm })
+              NativeEmptyState({
+                icon: $r('app.media.proj_icon_sparkles'),
+                title: '暂无可用技能',
+                subtitle: '当前环境或会话尚未发现可切换的技能。',
+                compact: true
+              })
             } else {
-              ForEach(
-                this.toolSkills(),
-                (skill: AgentToolsSkill, index: number) => {
-                  FormRow({
-                    label: skill.name,
-                    subtitle: this.toolSkillSubtitle(skill),
-                    kind: 'switch',
-                    checked: skill.enabled,
-                    disabled: !this.canToggleThreadTools() || this.anyBusy(),
-                    isFirst: index === 0,
-                    onToggle: (on: boolean) => { this.handleToggleSkill(skill.name, on); }
-                  })
-                },
-                (skill: AgentToolsSkill, index: number) => 'tool-skill:' + skill.name + ':' + String(index)
-              )
+              Column() {
+                ForEach(
+                  this.toolSkills(),
+                  (skill: AgentToolsSkill, index: number) => {
+                    FormRow({
+                      label: skill.name,
+                      subtitle: this.toolSkillSubtitle(skill),
+                      kind: 'switch',
+                      checked: skill.enabled,
+                      disabled: !this.canToggleThreadTools() || this.anyBusy(),
+                      isFirst: index === 0,
+                      onToggle: (on: boolean) => { this.handleToggleSkill(skill.name, on); }
+                    })
+                  },
+                  (skill: AgentToolsSkill, index: number) => 'tool-skill:' + skill.name + ':' + String(index)
+                )
+              }
+              .width('100%')
+              .backgroundColor($r('app.color.card'))
+              .borderRadius(Radius.card)
+              .border({ width: Sizes.hairline, color: $r('app.color.border_subtle') })
+              .clip(true)
             }
-          }
 
-          GroupCard({
-            title: 'Agent 本地配置的 MCP 服务',
-            footnote: '发现自各 Agent 本地配置文件；传统 SSE 服务暂不受 MCP 网关支持。'
-          }) {
+            this.SectionTitle('Agent 本地配置的 MCP 服务')
             if (this.agentMcpServers.length === 0) {
-              Text('未发现 Agent 自身配置的 MCP 服务')
-                .fontSize(FontSize.callout)
-                .lineHeight(LineHeight.callout)
-                .fontColor($r('app.color.muted'))
-                .width('100%')
-                .padding({ left: 14, right: 14, top: Space.sm, bottom: Space.sm })
+              NativeEmptyState({
+                icon: $r('app.media.proj_icon_server'),
+                title: '未发现 Agent 本地 MCP 服务',
+                subtitle: '发现自各 Agent 本地配置文件；传统 SSE 服务暂不受 MCP 网关支持。',
+                compact: true
+              })
             } else {
-              ForEach(
-                this.agentMcpServers,
-                (server: AgentMcpServer, index: number) => {
-                  this.AgentMcpServerRow(server, index === 0)
-                },
-                (server: AgentMcpServer, index: number) => 'agent-mcp:' + server.name + ':' + String(index)
-              )
+              Column() {
+                ForEach(
+                  this.agentMcpServers,
+                  (server: AgentMcpServer, index: number) => {
+                    this.AgentMcpServerRow(server, index === 0)
+                  },
+                  (server: AgentMcpServer, index: number) => 'agent-mcp:' + server.name + ':' + String(index)
+                )
+              }
+              .width('100%')
+              .backgroundColor($r('app.color.card'))
+              .borderRadius(Radius.card)
+              .border({ width: Sizes.hairline, color: $r('app.color.border_subtle') })
+              .clip(true)
+              this.SectionFootnote('发现自各 Agent 本地配置文件；传统 SSE 服务暂不受 MCP 网关支持。')
             }
           }
         }
@@ -622,6 +683,7 @@ export struct McpToolsPanel {
       .width('100%')
       .layoutWeight(1)
       .align(Alignment.TopStart)
+      .edgeEffect(EdgeEffect.Spring, { alwaysEnabled: true })
     }
     .width('100%')
     .height('100%')

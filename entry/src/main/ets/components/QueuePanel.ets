@@ -13,6 +13,7 @@ import {
 } from '../protocol/Composer';
 import { AppButton } from './ui/AppButton';
 import { FormRow } from './ui/FormRow';
+import { NativeEmptyState, NativeErrorBanner, NativeLoadingSkeleton } from './ui/NativeStateView';
 import { StatusBadge } from './ui/StatusBadge';
 import { TopBar } from './ui/TopBar';
 
@@ -414,17 +415,14 @@ export struct QueuePanel {
                     .padding(Space.xs)
                     .backgroundColor($r('app.color.control'))
                     .borderRadius(Radius.button)
+                    .border({ width: Sizes.hairline, color: $r('app.color.border_subtle') })
                   }
 
                   if (this.editError) {
-                    Text(this.editError)
-                      .fontSize(FontSize.caption)
-                      .lineHeight(LineHeight.caption)
-                      .fontColor(this.editSubmitState === 'unknown' ? $r('app.color.warning') : $r('app.color.danger'))
-                      .backgroundColor(this.editSubmitState === 'unknown' ? $r('app.color.warning_bg') : $r('app.color.danger_bg'))
-                      .borderRadius(Radius.button)
-                      .padding(Space.xs)
-                      .width('100%')
+                    NativeErrorBanner({
+                      title: this.editSubmitState === 'unknown' ? '操作结果未确认' : '保存失败',
+                      message: this.editError
+                    })
                   }
 
                   Row({ space: Space.xs }) {
@@ -520,19 +518,43 @@ export struct QueuePanel {
                     }.margin({ right: Space.xs, top: Space.xxs })
                   }.width('100%')
                 }
-              }.padding(Space.md).width('100%').backgroundColor($r('app.color.card')).borderRadius(Radius.card)
+              }
+              .padding(Space.md)
+              .width('100%')
+              .backgroundColor($r('app.color.card'))
+              .borderRadius(Radius.card)
+              .border({ width: Sizes.hairline, color: $r('app.color.border_subtle') })
             }
           }, (run: QueuedRun) => this.queueRowKey(run))
           if (!this.runs.length) {
             ListItem() {
-              Column() {
-                Text('没有排队消息').fontSize(FontSize.body).fontColor($r('app.color.muted')).width('100%')
-              }.width('100%').padding(Space.md).backgroundColor($r('app.color.card')).borderRadius(Radius.card)
+              if (this.busy) {
+                NativeLoadingSkeleton({ variant: 'cards', label: '正在加载消息队列…', rows: 3 })
+              } else {
+                NativeEmptyState({
+                  icon: $r('app.media.ui_queue'),
+                  title: '没有排队消息',
+                  subtitle: '当前会话运行期间发送的消息会自动排队并按顺序执行。',
+                  compact: true
+                })
+              }
             }
           }
-        }.layoutWeight(1).width('100%')
+        }.layoutWeight(1).width('100%').edgeEffect(EdgeEffect.Spring, { alwaysEnabled: true })
         if (this.status) {
-          Text(this.status).fontSize(FontSize.caption).fontColor($r('app.color.muted')).width('100%')
+          if (this.status.includes('失败') || this.status.includes('错误') || this.status.includes('未确认') || this.status.includes('拒绝')) {
+            NativeErrorBanner({ message: this.status })
+          } else {
+            Text(this.status)
+              .fontSize(FontSize.caption)
+              .lineHeight(LineHeight.caption)
+              .fontColor($r('app.color.muted'))
+              .width('100%')
+              .padding({ left: Space.sm, right: Space.sm, top: Space.xs, bottom: Space.xs })
+              .backgroundColor($r('app.color.card'))
+              .borderRadius(Radius.button)
+              .border({ width: Sizes.hairline, color: $r('app.color.border_subtle') })
+          }
         }
       }.layoutWeight(1).width('100%').padding({ left: Space.page, right: Space.page, top: Space.xs, bottom: Space.md })
     }.width('100%').height('100%').backgroundColor($r('app.color.group')).foregroundColor($r('app.color.ink'))

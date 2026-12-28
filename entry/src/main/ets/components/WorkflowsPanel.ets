@@ -1,4 +1,4 @@
-import { FontSize, LineHeight, Radius, Sizes, Space, Weight } from '../common/Theme';
+import { FontSize, LineHeight, Opacity, Radius, Sizes, Space, Weight } from '../common/Theme';
 import { relativeTime } from '../protocol/Projects';
 import {
   defaultWorkflowListTab,
@@ -28,7 +28,7 @@ import {
   workflowUnlistedNotice
 } from '../protocol/Workflows';
 import { AppButton } from './ui/AppButton';
-import { GroupCard } from './ui/GroupCard';
+import { NativeEmptyState, NativeErrorBanner, NativeLoadingSkeleton } from './ui/NativeStateView';
 import { SectionHeader } from './ui/SectionHeader';
 import { BadgeTone, StatusBadge } from './ui/StatusBadge';
 
@@ -151,58 +151,20 @@ struct WorkflowEmptyCard {
   onRefresh: () => void = () => {};
 
   build() {
-    Column({ space: Space.md }) {
-      Row() {
-        Image($r('app.media.proj_icon_workflow'))
-          .width(24)
-          .height(24)
-          .objectFit(ImageFit.Contain)
-          .accessibilityLevel('no')
+    NativeEmptyState({
+      icon: $r('app.media.ui_tab_workflows'),
+      title: this.title,
+      subtitle: this.detail,
+      actionLabel: this.showLabsButton ? '前往实验室开启' : (this.showRefreshButton ? '立即刷新' : ''),
+      actionKind: this.showLabsButton ? 'primary' : 'secondary',
+      onAction: () => {
+        if (this.showLabsButton) {
+          this.onOpenLabs();
+        } else if (this.showRefreshButton) {
+          this.onRefresh();
+        }
       }
-      .width(48)
-      .height(48)
-      .borderRadius(Radius.card)
-      .backgroundColor($r('app.color.control'))
-      .justifyContent(FlexAlign.Center)
-      .alignItems(VerticalAlign.Center)
-
-      Column({ space: Space.xs }) {
-        Text(this.title)
-          .fontSize(FontSize.headline)
-          .lineHeight(LineHeight.headline)
-          .fontWeight(Weight.bold)
-          .fontColor($r('app.color.ink'))
-          .textAlign(TextAlign.Center)
-        Text(this.detail)
-          .fontSize(FontSize.callout)
-          .lineHeight(LineHeight.callout)
-          .fontColor($r('app.color.muted'))
-          .textAlign(TextAlign.Center)
-      }
-      .width('100%')
-      .alignItems(HorizontalAlign.Center)
-
-      if (this.showLabsButton) {
-        AppButton({
-          label: '前往实验室开启',
-          kind: 'primary',
-          compact: true,
-          onTap: () => this.onOpenLabs()
-        })
-      } else if (this.showRefreshButton) {
-        AppButton({
-          label: '立即刷新',
-          kind: 'secondary',
-          compact: true,
-          onTap: () => this.onRefresh()
-        })
-      }
-    }
-    .width('100%')
-    .padding({ left: Space.lg, right: Space.lg, top: Space.xl, bottom: Space.xl })
-    .backgroundColor($r('app.color.card'))
-    .borderRadius(Radius.card)
-    .alignItems(HorizontalAlign.Center)
+    })
   }
 }
 
@@ -556,6 +518,15 @@ export struct WorkflowsPanel {
           .height(34)
           .borderRadius(Radius.full)
           .backgroundColor(this.panelState.activeTab === item.value ? $r('app.color.card') : Color.Transparent)
+          .border({
+            width: this.panelState.activeTab === item.value ? Sizes.hairline : 0,
+            color: $r('app.color.border_subtle'),
+            radius: Radius.full
+          })
+          .stateStyles({
+            normal: { .opacity(1) },
+            pressed: { .opacity(Opacity.pressed) }
+          })
           .accessibilityText(item.label + (this.panelState.activeTab === item.value ? '，已选中' : ''))
           .onClick(() => this.selectTab(item.value))
         },
@@ -568,7 +539,7 @@ export struct WorkflowsPanel {
     .padding(3)
     .borderRadius(Radius.full)
     .backgroundColor($r('app.color.tab_bar_bg'))
-    .border({ width: Sizes.hairline, color: $r('app.color.border'), radius: Radius.full })
+    .border({ width: Sizes.hairline, color: $r('app.color.border_subtle'), radius: Radius.full })
   }
 
   @Builder
@@ -589,8 +560,12 @@ export struct WorkflowsPanel {
         .backgroundColor(this.selectedKind === null ? $r('app.color.info_bg') : $r('app.color.card'))
         .border({
           width: Sizes.hairline,
-          color: this.selectedKind === null ? $r('app.color.primary') : $r('app.color.border'),
+          color: this.selectedKind === null ? $r('app.color.primary') : $r('app.color.border_subtle'),
           radius: Radius.full
+        })
+        .stateStyles({
+          normal: { .opacity(1) },
+          pressed: { .opacity(Opacity.pressed) }
         })
         .accessibilityText('全部' + (this.selectedKind === null ? '，已选中' : ''))
         .onClick(() => this.pickKind(null))
@@ -612,8 +587,12 @@ export struct WorkflowsPanel {
             .backgroundColor(this.selectedKind === item.kind ? $r('app.color.info_bg') : $r('app.color.card'))
             .border({
               width: Sizes.hairline,
-              color: this.selectedKind === item.kind ? $r('app.color.primary') : $r('app.color.border'),
+              color: this.selectedKind === item.kind ? $r('app.color.primary') : $r('app.color.border_subtle'),
               radius: Radius.full
+            })
+            .stateStyles({
+              normal: { .opacity(1) },
+              pressed: { .opacity(Opacity.pressed) }
             })
             .accessibilityText(
               (item.label !== null && item.label !== '' ? item.label : '其他') + ' ' + String(item.count) +
@@ -694,6 +673,10 @@ export struct WorkflowsPanel {
     .border({
       width: { top: isFirst ? 0 : Sizes.hairline },
       color: { top: $r('app.color.separator') }
+    })
+    .stateStyles({
+      normal: { .backgroundColor($r('app.color.card')) },
+      pressed: { .backgroundColor($r('app.color.control')) }
     })
     .accessibilityGroup(true)
     .accessibilityText(node.run.title + '，' + this.stateOf(node).word)
@@ -794,27 +777,12 @@ export struct WorkflowsPanel {
       }
 
       if (section.entry.error !== '') {
-        Column({ space: Space.xs }) {
-          Text(section.entry.error)
-            .fontSize(FontSize.callout)
-            .lineHeight(LineHeight.callout)
-            .fontColor($r('app.color.danger'))
-            .width('100%')
-          Row() {
-            AppButton({
-              label: '重试',
-              kind: 'secondary',
-              compact: true,
-              onTap: () => this.triggerRefresh()
-            })
-          }
-          .width('100%')
-        }
-        .width('100%')
-        .padding(Space.sm)
-        .backgroundColor($r('app.color.danger_bg'))
-        .border({ width: Sizes.hairline, color: $r('app.color.danger_border'), radius: Radius.card })
-        .borderRadius(Radius.card)
+        NativeErrorBanner({
+          title: '工作流同步失败',
+          message: section.entry.error,
+          actionLabel: '重试',
+          onAction: () => this.triggerRefresh()
+        })
       }
 
       if (section.definitionProblem !== '') {
@@ -859,34 +827,22 @@ export struct WorkflowsPanel {
       }
 
       if (section.entry.loading && section.entry.snapshot === undefined) {
-        Row({ space: Space.xs }) {
-          LoadingProgress()
-            .width(18)
-            .height(18)
-            .color($r('app.color.muted'))
-          Text('正在加载工作流运行…')
-            .fontSize(FontSize.callout)
-            .lineHeight(LineHeight.callout)
-            .fontColor($r('app.color.muted'))
-        }
-        .width('100%')
-        .padding(Space.md)
-        .backgroundColor($r('app.color.card'))
-        .borderRadius(Radius.card)
-        .alignItems(VerticalAlign.Center)
+        NativeLoadingSkeleton({
+          variant: 'cards',
+          label: '正在同步工作流…',
+          rows: 4
+        })
       } else if (!section.entry.connected && section.entry.snapshot === undefined && section.entry.error === '') {
-        Text('环境当前未连接，恢复连接后将自动同步工作流。')
-          .fontSize(FontSize.callout)
-          .lineHeight(LineHeight.callout)
-          .fontColor($r('app.color.muted'))
-          .width('100%')
-          .padding(Space.md)
-          .backgroundColor($r('app.color.card'))
-          .borderRadius(Radius.card)
+        NativeEmptyState({
+          icon: $r('app.media.ui_tab_workflows'),
+          title: '环境当前未连接',
+          subtitle: '恢复连接后将自动同步工作流。',
+          compact: true
+        })
       }
 
       if (section.nodes.length > 0) {
-        GroupCard() {
+        Column() {
           ForEach(
             section.nodes,
             (node: WorkflowRunNode, index: number) => {
@@ -899,6 +855,11 @@ export struct WorkflowsPanel {
                 String(Math.floor(this.nowMs / 60000))
           )
         }
+        .width('100%')
+        .backgroundColor($r('app.color.card'))
+        .borderRadius(Radius.card)
+        .border({ width: Sizes.hairline, color: $r('app.color.border_subtle') })
+        .clip(true)
       }
 
       if (activeTab === 'all' && section.skippedCount > 0) {
@@ -911,10 +872,14 @@ export struct WorkflowsPanel {
               .fontColor($r('app.color.muted'))
           }
           .backgroundColor($r('app.color.card'))
-          .border({ width: Sizes.hairline, color: $r('app.color.border'), radius: Radius.full })
+          .border({ width: Sizes.hairline, color: $r('app.color.border_subtle'), radius: Radius.full })
           .borderRadius(Radius.full)
           .height(32)
           .padding({ left: Space.sm, right: Space.sm })
+          .stateStyles({
+            normal: { .opacity(1) },
+            pressed: { .opacity(Opacity.pressed) }
+          })
           .onClick(() => this.toggleShowSkipped(section.entry.localId))
         }
         .width('100%')
@@ -1004,26 +969,17 @@ export struct WorkflowsPanel {
         )
 
         if (!this.panelState.hasVisibleContent && !this.panelState.anyLoading) {
-          Column({ space: Space.sm }) {
-            Text(this.emptyTabMessage(this.panelState.activeTab))
-              .fontSize(FontSize.callout)
-              .lineHeight(LineHeight.callout)
-              .fontColor($r('app.color.muted'))
-              .textAlign(TextAlign.Center)
-            if (this.panelState.activeTab === 'needs-you' && this.selectedKind !== null) {
-              AppButton({
-                label: '查看全部提问类型',
-                kind: 'secondary',
-                compact: true,
-                onTap: () => this.pickKind(null)
-              })
-            }
-          }
-          .width('100%')
-          .padding({ left: Space.md, right: Space.md, top: Space.xl, bottom: Space.xl })
-          .backgroundColor($r('app.color.card'))
-          .borderRadius(Radius.card)
-          .alignItems(HorizontalAlign.Center)
+          NativeEmptyState({
+            icon: $r('app.media.ui_tab_workflows'),
+            title: this.emptyTabMessage(this.panelState.activeTab),
+            subtitle: this.panelState.activeTab === 'needs-you'
+              ? '有需要人工确认的提问时会第一时间显示在这里。'
+              : (this.panelState.activeTab === 'running' ? '新的工作流运行会自动出现在列表中。' : ''),
+            actionLabel: this.panelState.activeTab === 'needs-you' && this.selectedKind !== null ? '查看全部提问类型' : '',
+            actionKind: 'secondary',
+            compact: true,
+            onAction: () => this.pickKind(null)
+          })
         }
       }
     }
@@ -1042,6 +998,7 @@ export struct WorkflowsPanel {
         .width('100%')
         .height('100%')
         .scrollBar(BarState.Off)
+        .edgeEffect(EdgeEffect.Spring)
         .align(Alignment.TopStart)
       }
       .width('100%')

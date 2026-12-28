@@ -1,7 +1,7 @@
 import { TopBar } from './ui/TopBar';
-import { GroupCard } from './ui/GroupCard';
 import { AppButton } from './ui/AppButton';
 import { StatusBadge } from './ui/StatusBadge';
+import { NativeEmptyState, NativeErrorBanner } from './ui/NativeStateView';
 import { FontSize, LineHeight, Radius, Sizes, Space, Weight } from '../common/Theme';
 import { T3Client } from '../services/T3Client';
 import { FrozenGitActionContext as BaseFrozenGitActionContext, RefPage, RefView, VcsChange, VcsView, emptyVcs,
@@ -873,7 +873,7 @@ export struct GitPanel {
       Scroll() {
         Row({ space: Space.xs }) {
           if (this.status.isRepo || !this.activeRepo) {
-            Button(this.project?.label || '主工作区', { type: ButtonType.Normal })
+            Button(this.project?.label || '主工作区', { type: ButtonType.Normal, stateEffect: true })
               .fontSize(FontSize.caption)
               .fontWeight(!this.activeRepo ? Weight.semibold : Weight.medium)
               .height(30).padding({ left: 10, right: 10 })
@@ -881,14 +881,14 @@ export struct GitPanel {
               .fontColor(!this.activeRepo ? $r('app.color.primary_text') : $r('app.color.ink'))
               .border({
                 width: Sizes.hairline,
-                color: !this.activeRepo ? $r('app.color.primary') : $r('app.color.border'),
+                color: !this.activeRepo ? $r('app.color.primary') : $r('app.color.border_subtle'),
                 radius: Radius.full
               })
               .borderRadius(Radius.full)
               .onClick(() => { this.switchToRootRepository(); })
           }
           ForEach(this.switcherSections(), (section: ThreadRepositorySection) => {
-            Button(section.name, { type: ButtonType.Normal })
+            Button(section.name, { type: ButtonType.Normal, stateEffect: true })
               .fontSize(FontSize.caption)
               .fontWeight(this.activeRepo?.key === section.key ? Weight.semibold : Weight.medium)
               .height(30).padding({ left: 10, right: 10 })
@@ -896,14 +896,50 @@ export struct GitPanel {
               .fontColor(this.activeRepo?.key === section.key ? $r('app.color.primary_text') : $r('app.color.ink'))
               .border({
                 width: Sizes.hairline,
-                color: this.activeRepo?.key === section.key ? $r('app.color.primary') : $r('app.color.border'),
+                color: this.activeRepo?.key === section.key ? $r('app.color.primary') : $r('app.color.border_subtle'),
                 radius: Radius.full
               })
               .borderRadius(Radius.full)
               .onClick(() => { this.switchRepository(section); })
           }, (section: ThreadRepositorySection) => section.key + ':' + (this.activeRepo?.key === section.key ? '1' : '0'))
         }.alignItems(VerticalAlign.Center)
-      }.scrollable(ScrollDirection.Horizontal).scrollBar(BarState.Off).align(Alignment.Start).width('100%')
+      }.scrollable(ScrollDirection.Horizontal).scrollBar(BarState.Off)
+        .edgeEffect(EdgeEffect.Spring).align(Alignment.Start).width('100%')
+    }
+  }
+
+  @Builder
+  statusNoticeBanner() {
+    if (this.busy || this.notice) {
+      Row({ space: Space.xs }) {
+        if (this.busy) {
+          LoadingProgress()
+            .width(16)
+            .height(16)
+            .color($r('app.color.primary_text'))
+            .flexShrink(0)
+        } else {
+          Image($r('app.media.ui_check'))
+            .width(15)
+            .height(15)
+            .objectFit(ImageFit.Contain)
+            .opacity(0.85)
+            .flexShrink(0)
+            .accessibilityLevel('no')
+        }
+        Text(this.notice || '正在执行 Git 操作…')
+          .fontSize(FontSize.callout)
+          .lineHeight(LineHeight.callout)
+          .fontWeight(Weight.medium)
+          .fontColor($r('app.color.primary_text'))
+          .layoutWeight(1)
+      }
+      .width('100%')
+      .padding({ left: 12, right: 12, top: 10, bottom: 10 })
+      .backgroundColor($r('app.color.info_bg'))
+      .borderRadius(Radius.card)
+      .border({ width: Sizes.hairline, color: $r('app.color.border_subtle') })
+      .alignItems(VerticalAlign.Center)
     }
   }
 
@@ -950,7 +986,12 @@ export struct GitPanel {
 
   @Builder
   statusCard() {
-    GroupCard({ title: this.statusCardTitle() }) {
+    Column({ space: 0 }) {
+      Text(this.statusCardTitle())
+        .fontSize(FontSize.caption)
+        .lineHeight(LineHeight.caption)
+        .fontColor($r('app.color.muted'))
+        .padding({ left: Space.xxs, right: Space.xxs, bottom: 5 })
       Column({ space: Space.xs }) {
         if (this.isMultiRepo()) {
           Text('目标仓库：' + this.targetName() + (this.targetStatus().refName ? (' · ' + this.targetStatus().refName) : ''))
@@ -1017,108 +1058,141 @@ export struct GitPanel {
             })
           }.layoutWeight(1)
         }.width('100%').padding({ top: Space.xs })
-      }.padding({ left: 14, right: 14, top: Space.sm, bottom: Space.sm }).width('100%').alignItems(HorizontalAlign.Start)
+      }
+      .padding({ left: 14, right: 14, top: Space.sm, bottom: Space.sm })
+      .width('100%')
+      .alignItems(HorizontalAlign.Start)
+      .backgroundColor($r('app.color.card'))
+      .borderRadius(Radius.card)
+      .border({ width: Sizes.hairline, color: $r('app.color.border_subtle') })
+      .clip(true)
     }
+    .width('100%')
+    .alignItems(HorizontalAlign.Start)
+    .padding({ top: Space.sm })
   }
 
   @Builder
   repositoriesSection() {
-    GroupCard({ title: '关联仓库（' + this.repoSections().length + '）' }) {
-      Column({ space: 0 }) {
-        if (this.repoSections().length === 0) {
-          Text(this.taskFolder !== undefined ? '此会话暂未添加仓库工作树。' : '此项目暂未检测到可用关联 Git 仓库。')
-            .fontSize(FontSize.callout).fontColor($r('app.color.muted'))
-            .width('100%').padding(14)
-        } else {
-          ForEach(this.repoSections(), (section: ThreadRepositorySection, index: number) => {
-            Button({ type: ButtonType.Normal }) {
-              Row({ space: Space.xs }) {
-                Column({ space: 3 }) {
-                  Row({ space: Space.xs }) {
-                    Text(section.name)
-                      .fontSize(FontSize.body).fontWeight(Weight.medium).fontColor($r('app.color.ink'))
-                      .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis }).layoutWeight(1)
-                    if (this.repoIsEmpty(section)) {
-                      StatusBadge({ text: '空仓库', tone: 'warning' })
-                    } else if (this.repoStatuses[section.cwd]?.refName) {
-                      StatusBadge({ text: this.repoStatuses[section.cwd].refName, tone: 'info' })
-                    }
-                    if (this.repoBaseBranch(section)) {
-                      StatusBadge({ text: '基线 ' + this.repoBaseBranch(section), tone: 'neutral' })
-                    }
-                  }.width('100%').alignItems(VerticalAlign.Center)
-                  Row({ space: Space.xs }) {
-                    Text(this.repoStatuses[section.cwd]
-                      ? this.summaryFor(this.repoStatuses[section.cwd])
-                      : '正在读取仓库状态…')
-                      .fontSize(FontSize.caption).fontColor($r('app.color.muted'))
-                      .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis }).layoutWeight(1)
-                    if ((this.repoStatuses[section.cwd]?.insertions || 0) > 0) {
-                      Text('+' + this.repoStatuses[section.cwd].insertions)
-                        .fontSize(FontSize.badge).fontColor($r('app.color.diff_add_ink'))
-                    }
-                    if ((this.repoStatuses[section.cwd]?.deletions || 0) > 0) {
-                      Text('-' + this.repoStatuses[section.cwd].deletions)
-                        .fontSize(FontSize.badge).fontColor($r('app.color.diff_del_ink'))
-                    }
-                  }.width('100%').alignItems(VerticalAlign.Center)
-                }.layoutWeight(1).alignItems(HorizontalAlign.Start)
-                Image($r('app.media.ui_chevron_right')).width(Sizes.chevron).height(Sizes.chevron).opacity(0.55).accessibilityLevel('no')
-              }
-              .width('100%')
-              .padding({ left: 14, right: 14, top: Space.xs, bottom: Space.xs })
-              .constraintSize({ minHeight: Sizes.formRowMin })
-              .alignItems(VerticalAlign.Center)
-            }
-            .width('100%').padding(0).backgroundColor(Color.Transparent)
-            .border({ width: { top: index === 0 ? 0 : Sizes.hairline }, color: { top: $r('app.color.separator') } })
-            .accessibilityText('管理仓库 ' + section.name)
-            .onClick(() => this.openRepository(section))
-          }, (section: ThreadRepositorySection) => section.key + ':' + this.repoStatusTick)
-        }
-
-        if (this.hiddenRepoCount() > 0 || (this.showAllRepos && this.repoSections().length > 4)) {
-          Row() {
-            AppButton({
-              label: this.showAllRepos ? '收起仓库' : ('展开其余 ' + this.hiddenRepoCount() + ' 个仓库'),
-              kind: 'text',
-              compact: true,
-              onTap: () => { this.showAllRepos = !this.showAllRepos; this.syncRepoStreams(); }
-            })
-          }.width('100%').padding({ left: 14, right: 14, top: Space.xxs, bottom: Space.xxs })
-            .border({ width: { top: Sizes.hairline }, color: { top: $r('app.color.separator') } })
-        }
-
-        if (this.addableRepositories().length > 0) {
-          Column({ space: Space.xs }) {
-            AppButton({
-              label: this.addingRepoName ? ('正在添加 ' + this.addingRepoName + '…') :
-                (this.taskFolder !== undefined ? '添加其他仓库工作树…' : '固定其他关联仓库…'),
-              kind: 'secondary',
-              compact: true,
-              disabled: this.busy || !!this.addingRepoName,
-              onTap: () => { this.repoPickerOpen = !this.repoPickerOpen; }
-            })
-            if (this.repoPickerOpen) {
-              ForEach(this.addableRepositories(), (repo: PinnedThreadRepository) => {
+    Column({ space: 0 }) {
+      Text('关联仓库（' + this.repoSections().length + '）')
+        .fontSize(FontSize.caption)
+        .lineHeight(LineHeight.caption)
+        .fontColor($r('app.color.muted'))
+        .padding({ left: Space.xxs, right: Space.xxs, bottom: 5 })
+      if (this.repoSections().length === 0 && this.addableRepositories().length === 0) {
+        NativeEmptyState({
+          icon: $r('app.media.proj_icon_git_branch'),
+          title: this.taskFolder !== undefined ? '此会话暂未添加仓库工作树' : '未检测到关联 Git 仓库',
+          subtitle: '添加或关联 Git 仓库后，可在此统一查看分支状态与提交改动。',
+          compact: true
+        })
+      } else {
+        Column({ space: 0 }) {
+          if (this.repoSections().length === 0) {
+            Text(this.taskFolder !== undefined ? '此会话暂未添加仓库工作树。' : '此项目暂未检测到可用关联 Git 仓库。')
+              .fontSize(FontSize.callout).fontColor($r('app.color.muted'))
+              .width('100%').padding(14)
+          } else {
+            ForEach(this.repoSections(), (section: ThreadRepositorySection, index: number) => {
+              Button({ type: ButtonType.Normal, stateEffect: true }) {
                 Row({ space: Space.xs }) {
-                  Text(repo.name).fontSize(FontSize.callout).fontColor($r('app.color.ink')).layoutWeight(1)
-                  AppButton({
-                    label: this.taskFolder !== undefined ? '创建工作树' : '显示',
-                    kind: 'primary',
-                    compact: true,
-                    onTap: () => { void this.pickOtherRepository(repo); }
-                  })
-                }.width('100%').padding({ top: 4, bottom: 4 }).alignItems(VerticalAlign.Center)
-              }, (repo: PinnedThreadRepository) => 'add:' + repo.repositoryPath)
-            }
+                  Column({ space: 3 }) {
+                    Row({ space: Space.xs }) {
+                      Text(section.name)
+                        .fontSize(FontSize.body).fontWeight(Weight.medium).fontColor($r('app.color.ink'))
+                        .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis }).layoutWeight(1)
+                      if (this.repoIsEmpty(section)) {
+                        StatusBadge({ text: '空仓库', tone: 'warning' })
+                      } else if (this.repoStatuses[section.cwd]?.refName) {
+                        StatusBadge({ text: this.repoStatuses[section.cwd].refName, tone: 'info' })
+                      }
+                      if (this.repoBaseBranch(section)) {
+                        StatusBadge({ text: '基线 ' + this.repoBaseBranch(section), tone: 'neutral' })
+                      }
+                    }.width('100%').alignItems(VerticalAlign.Center)
+                    Row({ space: Space.xs }) {
+                      Text(this.repoStatuses[section.cwd]
+                        ? this.summaryFor(this.repoStatuses[section.cwd])
+                        : '正在读取仓库状态…')
+                        .fontSize(FontSize.caption).fontColor($r('app.color.muted'))
+                        .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis }).layoutWeight(1)
+                      if ((this.repoStatuses[section.cwd]?.insertions || 0) > 0) {
+                        Text('+' + this.repoStatuses[section.cwd].insertions)
+                          .fontSize(FontSize.badge).fontColor($r('app.color.diff_add_ink'))
+                      }
+                      if ((this.repoStatuses[section.cwd]?.deletions || 0) > 0) {
+                        Text('-' + this.repoStatuses[section.cwd].deletions)
+                          .fontSize(FontSize.badge).fontColor($r('app.color.diff_del_ink'))
+                      }
+                    }.width('100%').alignItems(VerticalAlign.Center)
+                  }.layoutWeight(1).alignItems(HorizontalAlign.Start)
+                  Image($r('app.media.ui_chevron_right')).width(Sizes.chevron).height(Sizes.chevron).opacity(0.55).accessibilityLevel('no')
+                }
+                .width('100%')
+                .padding({ left: 14, right: 14, top: Space.xs, bottom: Space.xs })
+                .constraintSize({ minHeight: Sizes.formRowMin })
+                .alignItems(VerticalAlign.Center)
+              }
+              .width('100%').padding(0).backgroundColor(Color.Transparent)
+              .border({ width: { top: index === 0 ? 0 : Sizes.hairline }, color: { top: $r('app.color.separator') } })
+              .accessibilityText('管理仓库 ' + section.name)
+              .onClick(() => this.openRepository(section))
+            }, (section: ThreadRepositorySection) => section.key + ':' + this.repoStatusTick)
           }
-          .width('100%').alignItems(HorizontalAlign.Start)
-          .padding({ left: 14, right: 14, top: Space.xs, bottom: Space.xs })
-          .border({ width: { top: Sizes.hairline }, color: { top: $r('app.color.separator') } })
+
+          if (this.hiddenRepoCount() > 0 || (this.showAllRepos && this.repoSections().length > 4)) {
+            Row() {
+              AppButton({
+                label: this.showAllRepos ? '收起仓库' : ('展开其余 ' + this.hiddenRepoCount() + ' 个仓库'),
+                kind: 'text',
+                compact: true,
+                onTap: () => { this.showAllRepos = !this.showAllRepos; this.syncRepoStreams(); }
+              })
+            }.width('100%').padding({ left: 14, right: 14, top: Space.xxs, bottom: Space.xxs })
+              .border({ width: { top: Sizes.hairline }, color: { top: $r('app.color.separator') } })
+          }
+
+          if (this.addableRepositories().length > 0) {
+            Column({ space: Space.xs }) {
+              AppButton({
+                label: this.addingRepoName ? ('正在添加 ' + this.addingRepoName + '…') :
+                  (this.taskFolder !== undefined ? '添加其他仓库工作树…' : '固定其他关联仓库…'),
+                kind: 'secondary',
+                compact: true,
+                disabled: this.busy || !!this.addingRepoName,
+                onTap: () => { this.repoPickerOpen = !this.repoPickerOpen; }
+              })
+              if (this.repoPickerOpen) {
+                ForEach(this.addableRepositories(), (repo: PinnedThreadRepository) => {
+                  Row({ space: Space.xs }) {
+                    Text(repo.name).fontSize(FontSize.callout).fontColor($r('app.color.ink')).layoutWeight(1)
+                    AppButton({
+                      label: this.taskFolder !== undefined ? '创建工作树' : '显示',
+                      kind: 'primary',
+                      compact: true,
+                      onTap: () => { void this.pickOtherRepository(repo); }
+                    })
+                  }.width('100%').padding({ top: 4, bottom: 4 }).alignItems(VerticalAlign.Center)
+                }, (repo: PinnedThreadRepository) => 'add:' + repo.repositoryPath)
+              }
+            }
+            .width('100%').alignItems(HorizontalAlign.Start)
+            .padding({ left: 14, right: 14, top: Space.xs, bottom: Space.xs })
+            .border({ width: { top: Sizes.hairline }, color: { top: $r('app.color.separator') } })
+          }
         }
-      }.width('100%').alignItems(HorizontalAlign.Start)
+        .width('100%')
+        .alignItems(HorizontalAlign.Start)
+        .backgroundColor($r('app.color.card'))
+        .borderRadius(Radius.card)
+        .border({ width: Sizes.hairline, color: $r('app.color.border_subtle') })
+        .clip(true)
+      }
     }
+    .width('100%')
+    .alignItems(HorizontalAlign.Start)
+    .padding({ top: Space.sm })
   }
 
   @Builder
@@ -1126,7 +1200,18 @@ export struct GitPanel {
     Column({ space: Space.sm }) {
       this.repoSwitcherBar()
       if (this.activeRepo) {
-        this.statusCard()
+        if (this.targetStatus().isRepo) {
+          this.statusCard()
+        } else {
+          NativeEmptyState({
+            icon: $r('app.media.proj_icon_git_branch'),
+            title: '不是 Git 仓库',
+            subtitle: '当前目标目录「' + this.targetName() + '」未检测到 Git 仓库。',
+            actionLabel: '刷新状态',
+            actionKind: 'secondary',
+            onAction: () => { void this.refreshStatus(); }
+          })
+        }
         if (this.activeRepo.origin === 'pinned') {
           AppButton({
             label: '取消固定此仓库',
@@ -1145,11 +1230,20 @@ export struct GitPanel {
           this.statusCard()
         }
         this.repositoriesSection()
-      } else {
+      } else if (this.status.isRepo) {
         this.statusCard()
+      } else {
+        NativeEmptyState({
+          icon: $r('app.media.proj_icon_git_branch'),
+          title: '不是 Git 仓库',
+          subtitle: '当前工作区未初始化 Git 仓库，初始化后可在此查看分支状态与提交改动。',
+          actionLabel: '刷新状态',
+          actionKind: 'secondary',
+          onAction: () => { void this.refreshStatus(); }
+        })
       }
 
-      if (this.activeRepo || this.status.isRepo || !this.isMultiRepo()) {
+      if (this.targetStatus().isRepo && (this.activeRepo || this.status.isRepo || !this.isMultiRepo())) {
         if (this.targetStatus().hasWorkingTreeChanges) {
           Text('改动文件')
             .fontSize(FontSize.caption).lineHeight(LineHeight.caption).fontColor($r('app.color.muted'))
@@ -1170,17 +1264,30 @@ export struct GitPanel {
               }
             }, (file: VcsChange) => file.path)
           }.width('100%').constraintSize({ maxHeight: 320 })
-            .backgroundColor($r('app.color.card')).borderRadius(Radius.card).clip(true)
+            .backgroundColor($r('app.color.card')).borderRadius(Radius.card)
+            .border({ width: Sizes.hairline, color: $r('app.color.border_subtle') }).clip(true)
             .divider({ strokeWidth: Sizes.hairline, color: $r('app.color.separator') })
+            .edgeEffect(EdgeEffect.Spring, { alwaysEnabled: true })
         } else {
-          GroupCard() {
-            Text('没有未提交改动').fontSize(FontSize.callout).fontColor($r('app.color.muted'))
-              .width('100%').padding(14)
-          }
+          NativeEmptyState({
+            icon: $r('app.media.ui_check'),
+            title: '没有未提交改动',
+            subtitle: this.isEmptyRepo(this.targetStatus())
+              ? '当前为空仓库，修改或新增文件后可创建首次提交。'
+              : '工作区干净，所有本地更改均已提交。',
+            compact: true
+          })
         }
       }
-      if (this.error) { Text(this.displayedError()).fontSize(FontSize.callout).fontColor($r('app.color.danger')).width('100%') }
-      if (this.notice) { Text(this.notice).fontSize(FontSize.callout).fontColor($r('app.color.primary_text')).width('100%') }
+      if (this.error) {
+        NativeErrorBanner({
+          title: 'Git 状态异常',
+          message: this.displayedError(),
+          actionLabel: '刷新状态',
+          onAction: () => { void this.refreshStatus(); }
+        })
+      }
+      this.statusNoticeBanner()
     }.width('100%').padding({ left: Space.sm, right: Space.sm, bottom: Space.lg }).alignItems(HorizontalAlign.Start)
   }
 
@@ -1188,33 +1295,57 @@ export struct GitPanel {
   commitView() {
     Column({ space: Space.sm }) {
       if (this.isMultiRepo()) {
-        GroupCard({ title: '目标仓库' }) {
+        Column({ space: 0 }) {
+          Text('目标仓库')
+            .fontSize(FontSize.caption)
+            .lineHeight(LineHeight.caption)
+            .fontColor($r('app.color.muted'))
+            .padding({ left: Space.xxs, right: Space.xxs, bottom: 5 })
           Column({ space: 2 }) {
             Text(this.targetName() + (this.targetStatus().refName ? (' · ' + this.targetStatus().refName) : ''))
               .fontSize(FontSize.body).fontWeight(Weight.semibold).fontColor($r('app.color.ink')).width('100%')
             Text(this.targetCwd())
               .fontSize(FontSize.caption).fontColor($r('app.color.muted')).maxLines(2)
               .textOverflow({ overflow: TextOverflow.Ellipsis }).width('100%')
-          }.width('100%').padding({ left: 14, right: 14, top: Space.xs, bottom: Space.xs }).alignItems(HorizontalAlign.Start)
+          }
+          .width('100%')
+          .padding({ left: 14, right: 14, top: Space.xs, bottom: Space.xs })
+          .alignItems(HorizontalAlign.Start)
+          .backgroundColor($r('app.color.card'))
+          .borderRadius(Radius.card)
+          .border({ width: Sizes.hairline, color: $r('app.color.border_subtle') })
+          .clip(true)
+        }.width('100%').alignItems(HorizontalAlign.Start).padding({ top: Space.sm })
+      }
+      Column({ space: 0 }) {
+        Text('提交说明')
+          .fontSize(FontSize.caption)
+          .lineHeight(LineHeight.caption)
+          .fontColor($r('app.color.muted'))
+          .padding({ left: Space.xxs, right: Space.xxs, bottom: 5 })
+        Column({ space: 0 }) {
+          Column({ space: Space.xs }) {
+            TextArea({ placeholder: '提交信息', text: this.commitMessage })
+              .constraintSize({ minHeight: 110 }).width('100%').enabled(!this.busy)
+              .fontSize(FontSize.body).fontColor($r('app.color.ink')).placeholderColor($r('app.color.placeholder'))
+              .backgroundColor(Color.Transparent).padding(0)
+              .onChange((value: string) => { this.updateCommitMessage(value); })
+          }.width('100%').padding({ left: 14, right: 14, top: Space.xs, bottom: Space.xs })
+          Row({ space: Space.sm }) {
+            Text('创建新功能分支').fontSize(FontSize.body).fontColor($r('app.color.ink')).layoutWeight(1)
+            Toggle({ type: ToggleType.Switch, isOn: this.featureBranch })
+              .selectedColor($r('app.color.primary')).switchPointColor(Color.White)
+              .onChange((value: boolean) => { this.featureBranch = value; })
+          }.width('100%').padding({ left: 14, right: 14, top: Space.xs, bottom: Space.xs })
+            .constraintSize({ minHeight: Sizes.formRowMin })
+            .border({ width: { top: Sizes.hairline }, color: { top: $r('app.color.separator') } })
         }
-      }
-      GroupCard({ title: '提交说明' }) {
-        Column({ space: Space.xs }) {
-          TextArea({ placeholder: '提交信息', text: this.commitMessage })
-            .constraintSize({ minHeight: 110 }).width('100%').enabled(!this.busy)
-            .fontSize(FontSize.body).fontColor($r('app.color.ink')).placeholderColor($r('app.color.placeholder'))
-            .backgroundColor(Color.Transparent).padding(0)
-            .onChange((value: string) => { this.updateCommitMessage(value); })
-        }.width('100%').padding({ left: 14, right: 14, top: Space.xs, bottom: Space.xs })
-        Row({ space: Space.sm }) {
-          Text('创建新功能分支').fontSize(FontSize.body).fontColor($r('app.color.ink')).layoutWeight(1)
-          Toggle({ type: ToggleType.Switch, isOn: this.featureBranch })
-            .selectedColor($r('app.color.primary')).switchPointColor(Color.White)
-            .onChange((value: boolean) => { this.featureBranch = value; })
-        }.width('100%').padding({ left: 14, right: 14, top: Space.xs, bottom: Space.xs })
-          .constraintSize({ minHeight: Sizes.formRowMin })
-          .border({ width: { top: Sizes.hairline }, color: { top: $r('app.color.separator') } })
-      }
+        .width('100%')
+        .backgroundColor($r('app.color.card'))
+        .borderRadius(Radius.card)
+        .border({ width: Sizes.hairline, color: $r('app.color.border_subtle') })
+        .clip(true)
+      }.width('100%').alignItems(HorizontalAlign.Start).padding({ top: Space.sm })
       AppButton({
         label: '提交', kind: 'primary', fill: true,
         disabled: this.busy || !this.commitMessage.trim(),
@@ -1230,8 +1361,33 @@ export struct GitPanel {
         disabled: this.busy || !this.commitMessage.trim(),
         onTap: () => { void this.run('commit_push_pr'); }
       })
-      if (this.error) { Text(this.displayedError()).fontSize(FontSize.callout).fontColor($r('app.color.danger')).width('100%') }
-      if (this.notice) { Text(this.notice).fontSize(FontSize.callout).fontColor($r('app.color.primary_text')).width('100%') }
+      if (this.error) {
+        Column({ space: Space.xs }) {
+          Row({ space: Space.xs }) {
+            Image($r('app.media.status_danger'))
+              .width(16)
+              .height(16)
+              .objectFit(ImageFit.Contain)
+              .flexShrink(0)
+              .accessibilityLevel('no')
+            Text(this.displayedError())
+              .fontSize(FontSize.callout)
+              .lineHeight(LineHeight.callout)
+              .fontWeight(Weight.medium)
+              .fontColor($r('app.color.ink'))
+              .layoutWeight(1)
+          }
+          .width('100%')
+          .alignItems(VerticalAlign.Center)
+        }
+        .width('100%')
+        .padding({ left: 14, right: 14, top: 12, bottom: 12 })
+        .alignItems(HorizontalAlign.Start)
+        .backgroundColor($r('app.color.danger_bg'))
+        .borderRadius(Radius.card)
+        .border({ width: Sizes.hairline, color: $r('app.color.danger_border') })
+      }
+      this.statusNoticeBanner()
     }.width('100%').padding({ left: Space.sm, right: Space.sm, bottom: Space.lg }).alignItems(HorizontalAlign.Start)
   }
 
@@ -1249,7 +1405,9 @@ export struct GitPanel {
           })
           .onSubmit(() => { void this.loadRefs(); })
       }.width('100%').padding({ left: Space.sm, right: Space.sm }).backgroundColor($r('app.color.card'))
-        .borderRadius(Radius.button).alignItems(VerticalAlign.Center)
+        .borderRadius(Radius.button)
+        .border({ width: Sizes.hairline, color: $r('app.color.border_subtle') })
+        .alignItems(VerticalAlign.Center)
 
       if (this.branchTotalCount > this.refs.length) {
         Text('已加载 ' + this.refs.length + ' / ' + this.branchTotalCount + ' 个本地分支')
@@ -1257,79 +1415,107 @@ export struct GitPanel {
           .padding({ left: Space.xxs, right: Space.xxs })
       }
 
-      List({ space: 0 }) {
-        ForEach(this.refs, (ref: RefView) => {
-          ListItem() {
-            Row({ space: Space.xs }) {
-              StatusBadge({
-                text: ref.current ? '当前' : ref.isRemote ? '远端' : '分支',
-                tone: ref.current ? 'info' : 'neutral'
-              })
-              Text(ref.name).fontSize(FontSize.body).fontColor($r('app.color.ink')).layoutWeight(1).maxLines(1)
-                .textOverflow({ overflow: TextOverflow.Ellipsis })
-              if (ref.worktreePath && !ref.current) {
-                StatusBadge({ text: '工作树占用', tone: 'warning' })
-              }
-            }.constraintSize({ minHeight: Sizes.formRowMin }).padding({ left: 14, right: 14 }).width('100%')
-              .onClick(() => {
-                if (ref.current || this.busy) return;
-                const frozenConnection = this.connection;
-                const frozenGeneration = frozenConnection && typeof frozenConnection.generationValue === 'function'
-                  ? frozenConnection.generationValue() : -1;
-                const frozenEnvId = frozenConnection ? frozenConnection.currentEnvironmentId() : '';
-                const frozenThreadId = frozenConnection && frozenConnection.thread ? frozenConnection.thread.threadId : '';
-                const frozenProject = frozenConnection && typeof frozenConnection.threadProject === 'function'
-                  ? frozenConnection.threadProject() : undefined;
-                const frozenProjectId = frozenProject ? frozenProject.id : '';
-                const frozenPropThreadId = this.threadId;
-                const frozenPropProjectId = this.projectId;
-                const frozenCwd = this.targetCwd();
-                const frozenRepoLabel = this.targetName();
-                AlertDialog.show({
-                  title: '切换分支？',
-                  message: (this.isMultiRepo() ? '仓库：' + frozenRepoLabel + '\n' : '') +
-                    ref.name + (ref.worktreePath ? '\n该分支已在其他工作树占用' : ''),
-                  primaryButton: { value: '取消', action: () => {} },
-                  secondaryButton: {
-                    value: '切换',
-                    action: () => {
-                      this.confirmCheckout(
-                        ref,
-                        frozenConnection,
-                        frozenCwd,
-                        frozenGeneration,
-                        frozenEnvId,
-                        frozenThreadId,
-                        frozenProjectId,
-                        frozenPropThreadId,
-                        frozenPropProjectId
-                      );
+      if (this.refs.length === 0 && !this.error) {
+        NativeEmptyState({
+          icon: $r('app.media.proj_icon_git_branch'),
+          title: this.branchQuery.trim() ? '未找到匹配分支' : '暂无本地分支',
+          subtitle: this.branchQuery.trim()
+            ? ('没有名称包含「' + this.branchQuery.trim() + '」的本地分支。')
+            : '当前仓库暂无可切换的本地分支记录。',
+          actionLabel: this.branchQuery.trim() ? '清除搜索' : '刷新分支',
+          actionKind: 'secondary',
+          onAction: () => {
+            if (this.branchQuery.trim()) {
+              this.branchQuery = '';
+            }
+            void this.loadRefs();
+          }
+        })
+      } else if (this.refs.length > 0) {
+        List({ space: 0 }) {
+          ForEach(this.refs, (ref: RefView) => {
+            ListItem() {
+              Row({ space: Space.xs }) {
+                StatusBadge({
+                  text: ref.current ? '当前' : ref.isRemote ? '远端' : '分支',
+                  tone: ref.current ? 'info' : 'neutral'
+                })
+                Text(ref.name).fontSize(FontSize.body).fontColor($r('app.color.ink')).layoutWeight(1).maxLines(1)
+                  .textOverflow({ overflow: TextOverflow.Ellipsis })
+                if (ref.worktreePath && !ref.current) {
+                  StatusBadge({ text: '工作树占用', tone: 'warning' })
+                }
+              }.constraintSize({ minHeight: Sizes.formRowMin }).padding({ left: 14, right: 14 }).width('100%')
+                .onClick(() => {
+                  if (ref.current || this.busy) return;
+                  const frozenConnection = this.connection;
+                  const frozenGeneration = frozenConnection && typeof frozenConnection.generationValue === 'function'
+                    ? frozenConnection.generationValue() : -1;
+                  const frozenEnvId = frozenConnection ? frozenConnection.currentEnvironmentId() : '';
+                  const frozenThreadId = frozenConnection && frozenConnection.thread ? frozenConnection.thread.threadId : '';
+                  const frozenProject = frozenConnection && typeof frozenConnection.threadProject === 'function'
+                    ? frozenConnection.threadProject() : undefined;
+                  const frozenProjectId = frozenProject ? frozenProject.id : '';
+                  const frozenPropThreadId = this.threadId;
+                  const frozenPropProjectId = this.projectId;
+                  const frozenCwd = this.targetCwd();
+                  const frozenRepoLabel = this.targetName();
+                  AlertDialog.show({
+                    title: '切换分支？',
+                    message: (this.isMultiRepo() ? '仓库：' + frozenRepoLabel + '\n' : '') +
+                      ref.name + (ref.worktreePath ? '\n该分支已在其他工作树占用' : ''),
+                    primaryButton: { value: '取消', action: () => {} },
+                    secondaryButton: {
+                      value: '切换',
+                      action: () => {
+                        this.confirmCheckout(
+                          ref,
+                          frozenConnection,
+                          frozenCwd,
+                          frozenGeneration,
+                          frozenEnvId,
+                          frozenThreadId,
+                          frozenProjectId,
+                          frozenPropThreadId,
+                          frozenPropProjectId
+                        );
+                      }
                     }
-                  }
-                });
-              })
+                  });
+                })
+            }
+          }, (ref: RefView) => ref.name)
+          if (this.branchNextCursor !== null) {
+            ListItem() {
+              Column() {
+                AppButton({
+                  label: this.branchesLoadingMore ? '正在加载…' : '加载更多',
+                  kind: 'secondary',
+                  compact: true,
+                  fill: true,
+                  disabled: this.branchesLoadingMore,
+                  onTap: () => { void this.loadMoreRefs(); }
+                })
+              }.padding(12).width('100%')
+            }
           }
-        }, (ref: RefView) => ref.name)
-        if (this.branchNextCursor !== null) {
-          ListItem() {
-            Column() {
-              AppButton({
-                label: this.branchesLoadingMore ? '正在加载…' : '加载更多',
-                kind: 'secondary',
-                compact: true,
-                fill: true,
-                disabled: this.branchesLoadingMore,
-                onTap: () => { void this.loadMoreRefs(); }
-              })
-            }.padding(12).width('100%')
-          }
-        }
-      }.width('100%').layoutWeight(1)
-        .backgroundColor($r('app.color.card')).borderRadius(Radius.card).clip(true)
-        .divider({ strokeWidth: Sizes.hairline, color: $r('app.color.separator') })
+        }.width('100%').layoutWeight(1)
+          .backgroundColor($r('app.color.card')).borderRadius(Radius.card)
+          .border({ width: Sizes.hairline, color: $r('app.color.border_subtle') }).clip(true)
+          .divider({ strokeWidth: Sizes.hairline, color: $r('app.color.separator') })
+          .edgeEffect(EdgeEffect.Spring, { alwaysEnabled: true })
+          .nestedScroll({ scrollForward: NestedScrollMode.SELF_ONLY, scrollBackward: NestedScrollMode.SELF_ONLY })
+      }
 
-      if (this.error) { Text(this.displayedError()).fontSize(FontSize.callout).fontColor($r('app.color.danger')).width('100%') }
-      if (this.notice) { Text(this.notice).fontSize(FontSize.callout).fontColor($r('app.color.primary_text')).width('100%') }
+      if (this.error) {
+        NativeErrorBanner({
+          title: '加载分支失败',
+          message: this.displayedError(),
+          actionLabel: '重试',
+          onAction: () => { void this.loadRefs(); }
+        })
+      }
+      this.statusNoticeBanner()
     }.width('100%').padding({ left: Space.sm, right: Space.sm, top: Space.xxs, bottom: Space.sm }).layoutWeight(1)
   }
 
@@ -1338,12 +1524,13 @@ export struct GitPanel {
       this.header()
       if (this.view === 'commit') {
         Scroll() { this.commitView() }.width('100%').layoutWeight(1).align(Alignment.TopStart)
+          .edgeEffect(EdgeEffect.Spring, { alwaysEnabled: true })
       }
       else if (this.view === 'branches') { this.branchesView() }
       else {
         Scroll() { this.overview() }.width('100%').layoutWeight(1).align(Alignment.TopStart)
+          .edgeEffect(EdgeEffect.Spring, { alwaysEnabled: true })
       }
-      if (this.busy) { LoadingProgress().width(24).height(24).margin({ bottom: Space.xs }) }
     }.width('100%').height('100%').backgroundColor($r('app.color.group')).foregroundColor($r('app.color.ink'))
   }
 }

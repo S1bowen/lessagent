@@ -2,6 +2,7 @@ import { TopBar } from './ui/TopBar';
 import { GroupCard } from './ui/GroupCard';
 import { FormRow } from './ui/FormRow';
 import { AppButton } from './ui/AppButton';
+import { NativeEmptyState, NativeErrorBanner, NativeLoadingSkeleton } from './ui/NativeStateView';
 import { BadgeTone, StatusBadge } from './ui/StatusBadge';
 import { FontSize, LineHeight, Radius, Sizes, Space, Weight } from '../common/Theme';
 import { T3Client } from '../services/T3Client';
@@ -662,24 +663,40 @@ export struct ScheduledTasksPanel {
 
       Scroll() {
         Column({ space: 0 }) {
-          if (this.busy) {
-            Text('正在同步…')
-              .fontSize(FontSize.callout).lineHeight(LineHeight.callout).fontColor($r('app.color.muted'))
-              .padding({ left: Space.xxs, right: Space.xxs, top: Space.xs }).width('100%')
+          if (this.busy && (this.editor || this.confirmation || this.selected || this.tasks.length > 0)) {
+            Row({ space: 6 }) {
+              LoadingProgress().width(14).height(14).color($r('app.color.muted'))
+              Text('正在同步…')
+                .fontSize(FontSize.caption).lineHeight(LineHeight.caption).fontColor($r('app.color.muted'))
+            }
+            .padding({ left: 10, right: 12, top: 5, bottom: 5 })
+            .margin({ top: Space.xs })
+            .backgroundColor($r('app.color.control'))
+            .borderRadius(Radius.full)
+            .alignItems(VerticalAlign.Center)
           }
           if (this.error && (!this.editor || this.confirmation)) {
-            Column({ space: 4 }) {
-              Text(this.error)
-                .fontSize(FontSize.callout).lineHeight(LineHeight.callout).fontColor($r('app.color.danger')).width('100%')
-            }
-            .width('100%').padding(Space.sm).margin({ top: Space.xs })
-            .backgroundColor($r('app.color.danger_bg')).borderRadius(Radius.button)
-            .border({ width: Sizes.hairline, color: $r('app.color.danger_border') })
+            Column() {
+              NativeErrorBanner({
+                title: '同步与操作提示',
+                message: this.error,
+                actionLabel: !this.editor && !this.confirmation && !this.busy ? '刷新' : '',
+                onAction: () => this.requestRefresh()
+              })
+            }.width('100%').padding({ top: Space.xs })
           }
           if (this.notice) {
-            Text(this.notice)
-              .fontSize(FontSize.callout).lineHeight(LineHeight.callout).fontColor($r('app.color.primary_text'))
-              .padding({ left: Space.xxs, right: Space.xxs, top: Space.xs }).width('100%')
+            Row({ space: Space.xs }) {
+              Text(this.notice)
+                .fontSize(FontSize.callout).lineHeight(LineHeight.callout).fontColor($r('app.color.primary_text'))
+                .layoutWeight(1)
+            }
+            .width('100%')
+            .padding({ left: 14, right: 14, top: 10, bottom: 10 })
+            .margin({ top: Space.xs })
+            .backgroundColor($r('app.color.info_bg'))
+            .borderRadius(Radius.card)
+            .border({ width: Sizes.hairline, color: $r('app.color.border_subtle') })
           }
 
           if (this.confirmation) {
@@ -987,15 +1004,16 @@ export struct ScheduledTasksPanel {
                     this.workspaceOptions?.truncated || (this.workspaceOptions && this.workspaceAppliedQuery)) {
                     Column({ space: 4 }) {
                       if (this.workspaceLoading) {
-                        Text('正在读取项目分支与工作树…').fontSize(FontSize.caption).fontColor($r('app.color.muted'))
+                        Row({ space: 6 }) {
+                          LoadingProgress().width(14).height(14).color($r('app.color.muted'))
+                          Text('正在读取项目分支与工作树…').fontSize(FontSize.caption).fontColor($r('app.color.muted'))
+                        }.alignItems(VerticalAlign.Center)
                       } else if (this.workspaceError) {
-                        Row({ space: Space.xs }) {
-                          Text(this.workspaceError).fontSize(FontSize.caption).fontColor($r('app.color.danger')).layoutWeight(1)
-                          AppButton({
-                            label: '重新读取', kind: 'text', disabled: !this.writable(),
-                            onTap: () => { void this.loadWorkspaceOptions(); }
-                          })
-                        }.width('100%').alignItems(VerticalAlign.Center)
+                        NativeErrorBanner({
+                          message: this.workspaceError,
+                          actionLabel: this.writable() ? '重新读取' : '',
+                          onAction: () => { void this.loadWorkspaceOptions(); }
+                        })
                       } else if (this.workspaceOptions?.isRepo === false) {
                         Text('当前项目不是 Git 仓库，请选择项目根工作区。').fontSize(FontSize.caption).fontColor($r('app.color.muted'))
                       }
@@ -1345,9 +1363,12 @@ export struct ScheduledTasksPanel {
             }
 
             if (this.selected.blocked) {
-              Text('组织策略阻止此任务运行')
-                .fontSize(FontSize.callout).fontColor($r('app.color.danger'))
-                .padding({ left: Space.xxs, right: Space.xxs, top: Space.xs }).width('100%')
+              Column() {
+                NativeErrorBanner({
+                  title: '组织策略限制',
+                  message: '组织策略阻止此任务运行'
+                })
+              }.width('100%').padding({ top: Space.sm })
             }
 
             Column({ space: Space.xs }) {
@@ -1375,14 +1396,29 @@ export struct ScheduledTasksPanel {
             }.width('100%').padding({ top: Space.md })
 
           } else {
-            if (!this.tasks.length && !this.needsRefresh) {
-              GroupCard() {
-                Text('暂无定时任务')
-                  .width('100%').textAlign(TextAlign.Center).padding({ top: Space.lg, bottom: Space.lg })
-                  .fontSize(FontSize.body).fontColor($r('app.color.muted'))
-              }
+            if (this.busy && !this.tasks.length) {
+              Column() {
+                NativeLoadingSkeleton({ variant: 'cards', label: '正在同步定时任务…', rows: 3 })
+              }.width('100%').padding({ top: Space.sm })
+            } else if (!this.tasks.length && !this.needsRefresh) {
+              Column() {
+                NativeEmptyState({
+                  icon: $r('app.media.ui_clock'),
+                  title: '暂无定时任务',
+                  subtitle: '创建按固定时间、间隔或单次运行的自动化计划，服务端会按计划自动执行。',
+                  actionLabel: this.writable() ? '新建任务' : '',
+                  actionKind: 'primary',
+                  onAction: () => { if (this.writable()) this.edit(); }
+                })
+              }.width('100%').padding({ top: Space.sm })
             } else if (this.tasks.length > 0) {
-              GroupCard({ title: '已配置计划' }) {
+              Text('已配置计划')
+                .fontSize(FontSize.caption)
+                .lineHeight(LineHeight.caption)
+                .fontColor($r('app.color.muted'))
+                .padding({ left: Space.xxs, right: Space.xxs, top: Space.sm, bottom: 5 })
+                .width('100%')
+              Column() {
                 ForEach(this.tasks, (task: ScheduledTaskView, index: number) => {
                   Row({ space: 10 }) {
                     Column({ space: 3 }) {
@@ -1410,22 +1446,31 @@ export struct ScheduledTasksPanel {
                   .padding({ left: 14, right: 14, top: Space.xs, bottom: Space.xs })
                   .constraintSize({ minHeight: Sizes.formRowMin })
                   .border({ width: { top: index === 0 ? 0 : Sizes.hairline }, color: { top: $r('app.color.separator') } })
+                  .stateStyles({
+                    normal: { .opacity(1) },
+                    pressed: { .opacity(0.72) }
+                  })
                   .onClick(() => {
                     this.selected = this.tasks.find((item: ScheduledTaskView) => item.id === task.id);
                     this.notice = '';
                   })
                 }, (task: ScheduledTaskView) => task.id + ':' + task.updatedAt + ':' + reportedScheduledRunStatus(task))
               }
+              .width('100%')
+              .backgroundColor($r('app.color.card'))
+              .borderRadius(Radius.card)
+              .border({ width: Sizes.hairline, color: $r('app.color.border_subtle') })
+              .clip(true)
             }
           }
         }.width('100%').alignItems(HorizontalAlign.Start).padding({ left: Space.sm, right: Space.sm, bottom: Space.lg })
-      }.width('100%').layoutWeight(1).align(Alignment.TopStart)
+      }.width('100%').layoutWeight(1).align(Alignment.TopStart).edgeEffect(EdgeEffect.Spring, { alwaysEnabled: true })
 
       if (this.editor && !this.confirmation) {
         Divider().strokeWidth(Sizes.hairline).color($r('app.color.separator'))
         Column({ space: Space.xs }) {
           if (this.error) {
-            Text(this.error).fontSize(FontSize.caption).lineHeight(LineHeight.caption).fontColor($r('app.color.danger')).width('100%')
+            NativeErrorBanner({ message: this.error })
           }
           AppButton({
             label: '检查并保存',
