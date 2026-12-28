@@ -122,11 +122,13 @@ test('the dynamic 2×2 / 2×4 card binds live status and offers only the two for
     assert.match(card, new RegExp(`@LocalStorageProp\\('${prop}'\\)`));
   }
   assert.doesNotMatch(card, /\.onAreaChange\(/);
+  assert.doesNotMatch(card, /FormLink\(/);
   assert.match(ability, /formInfo\.FormParam\.DIMENSION_KEY/);
   assert.match(card, /app\.string\.app_name/);
-  assert.deepEqual([...card.matchAll(/FormLink\(\{ action: 'router', moduleName: 'entry', abilityName: 'EntryAbility', params: \{ t3ShortcutAction: '([^']+)' \} \}\)/g)]
-    .map(match => match[1]), ['new-task', 'sessions']);
-  assert.doesNotMatch(card, /postCardAction|\.onClick\(|uri:|action: '(?:call|message)'/);
+  assert.match(card, /postCardAction\(this,\s*\{[\s\S]*?action:\s*'router'[\s\S]*?abilityName:\s*'EntryAbility'[\s\S]*?t3ShortcutAction:\s*shortcutAction/);
+  assert.match(card, /this\.openApp\('new-task'\)/);
+  assert.match(card, /this\.openApp\('sessions'\)/);
+  assert.doesNotMatch(card, /uri:|action:\s*'(?:call|message)'/);
 });
 
 test('FormLink Want parameters share the shortcut inbox and reject mixed or malformed payloads', () => {

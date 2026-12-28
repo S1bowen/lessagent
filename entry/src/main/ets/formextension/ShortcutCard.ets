@@ -46,42 +46,58 @@ struct ShortcutCard {
     return this.subtitle;
   }
 
+  private openApp(shortcutAction: string): void {
+    postCardAction(this, {
+      action: 'router',
+      abilityName: 'EntryAbility',
+      params: {
+        t3ShortcutAction: shortcutAction
+      }
+    });
+  }
+
   @Builder
   buildNewTaskLink(compact: boolean) {
-    FormLink({ action: 'router', moduleName: 'entry', abilityName: 'EntryAbility', params: { t3ShortcutAction: 'new-task' } }) {
+    Button({ type: ButtonType.Normal, stateEffect: true }) {
       Text($r('app.string.shortcut_new_task'))
         .width('100%')
-        .height(compact ? 36 : 44)
         .textAlign(TextAlign.Center)
         .maxLines(1)
         .textOverflow({ overflow: TextOverflow.Ellipsis })
         .fontSize(compact ? 12 : 14)
         .fontWeight(FontWeight.Medium)
         .fontColor($r('app.color.on_prominent'))
-        .backgroundColor($r('app.color.prominent'))
-        .borderRadius(compact ? 10 : 12)
-        .padding({ left: 6, right: 6 })
     }
     .width('100%')
+    .height(compact ? 36 : 44)
+    .backgroundColor($r('app.color.prominent'))
+    .borderRadius(compact ? 10 : 12)
+    .padding({ left: 6, right: 6 })
+    .onClick(() => {
+      this.openApp('new-task');
+    })
   }
 
   @Builder
   buildSessionsLink(compact: boolean) {
-    FormLink({ action: 'router', moduleName: 'entry', abilityName: 'EntryAbility', params: { t3ShortcutAction: 'sessions' } }) {
+    Button({ type: ButtonType.Normal, stateEffect: true }) {
       Text($r('app.string.shortcut_sessions'))
         .width('100%')
-        .height(compact ? 36 : 44)
         .textAlign(TextAlign.Center)
         .maxLines(1)
         .textOverflow({ overflow: TextOverflow.Ellipsis })
         .fontSize(compact ? 12 : 14)
         .fontWeight(FontWeight.Medium)
         .fontColor($r('app.color.ink'))
-        .backgroundColor($r('app.color.card'))
-        .borderRadius(compact ? 10 : 12)
-        .padding({ left: 6, right: 6 })
     }
     .width('100%')
+    .height(compact ? 36 : 44)
+    .backgroundColor($r('app.color.card'))
+    .borderRadius(compact ? 10 : 12)
+    .padding({ left: 6, right: 6 })
+    .onClick(() => {
+      this.openApp('sessions');
+    })
   }
 
   @Builder
@@ -143,6 +159,9 @@ struct ShortcutCard {
       .width('100%')
       .layoutWeight(1)
       .justifyContent(FlexAlign.Center)
+      .onClick(() => {
+        this.openApp('sessions');
+      })
 
       Row({ space: 6 }) {
         Column() {
@@ -224,6 +243,9 @@ struct ShortcutCard {
       }
       .layoutWeight(1)
       .height('100%')
+      .onClick(() => {
+        this.openApp('sessions');
+      })
 
       Column({ space: 8 }) {
         this.buildNewTaskLink(false)

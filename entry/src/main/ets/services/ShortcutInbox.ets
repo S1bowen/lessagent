@@ -10,12 +10,18 @@ let receivedAt = 0;
 let sequence = 0;
 
 function formParams(value: Object | undefined): Record<string, Object> | undefined {
-  if (typeof value !== 'string' || value.length > MAX_FORM_PARAMS_LENGTH) return undefined;
-  try {
-    const parsed = JSON.parse(value) as Object;
-    return parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed)
-      ? parsed as Record<string, Object> : undefined;
-  } catch (_) { return undefined; }
+  if (typeof value === 'string') {
+    if (value.length > MAX_FORM_PARAMS_LENGTH) return undefined;
+    try {
+      const parsed = JSON.parse(value) as Object;
+      return parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed)
+        ? parsed as Record<string, Object> : undefined;
+    } catch (_) { return undefined; }
+  }
+  if (value !== undefined && value !== null && typeof value === 'object' && !Array.isArray(value)) {
+    return value as Record<string, Object>;
+  }
+  return undefined;
 }
 
 // A launcher Want requests navigation only. Never retain its URI or other parameters.
