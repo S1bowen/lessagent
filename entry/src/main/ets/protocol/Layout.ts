@@ -1,3 +1,5 @@
+import type { FoldableMetrics, FoldPosture } from './FoldableLayout';
+
 export type DisplayOrientationMode = 'auto' | 'landscape' | 'portrait';
 export type QuickOrientationOverride = '' | 'landscape' | 'portrait';
 export type AdaptiveSheetKind = 'bottom' | 'side' | 'center';
@@ -44,6 +46,7 @@ export interface WindowMetricsInput {
   heightVp: number;
   safeLeftVp?: number;
   safeRightVp?: number;
+  foldable?: FoldableMetrics;
 }
 
 export interface AdaptiveLayoutMetrics {
@@ -58,6 +61,10 @@ export interface AdaptiveLayoutMetrics {
   navRailWidthVp: number;
   sidebarWidthVp: number;
   detailWidthVp: number;
+  foldPosture: FoldPosture;
+  isHoverMode: boolean;
+  hoverTopHeightVp: number;
+  creaseGapVp: number;
 }
 
 export interface QuickOrientationDecision {
@@ -197,6 +204,21 @@ export function deriveAdaptiveLayout(input: WindowMetricsInput): AdaptiveLayoutM
   const isCompactHeight = heightVp > 0 && heightVp < COMPACT_HEIGHT_MAX_VP;
   const usesSplitView = usableWidthVp >= SPLIT_VIEW_MIN_USABLE_WIDTH_VP;
 
+  const foldable = input.foldable;
+  const foldPosture: FoldPosture = foldable ? foldable.posture : 'flat';
+  const isHoverMode = foldable ? foldable.isHoverMode : false;
+  const hoverTopHeightVp = foldable && foldable.isHoverMode
+    ? Math.round(nonNegativeFinite(foldable.hoverTopHeightVp))
+    : 0;
+  let creaseGapVp = 0;
+  if (foldable && foldable.creaseRectVp !== null) {
+    if (foldable.creaseOrientation === 'horizontal') {
+      creaseGapVp = Math.round(nonNegativeFinite(foldable.creaseRectVp.height));
+    } else if (foldable.creaseOrientation === 'vertical') {
+      creaseGapVp = Math.round(nonNegativeFinite(foldable.creaseRectVp.width));
+    }
+  }
+
   if (!usesSplitView) {
     return {
       widthVp,
@@ -209,7 +231,11 @@ export function deriveAdaptiveLayout(input: WindowMetricsInput): AdaptiveLayoutM
       usesSplitView: false,
       navRailWidthVp: 0,
       sidebarWidthVp: 0,
-      detailWidthVp: usableWidthVp
+      detailWidthVp: usableWidthVp,
+      foldPosture,
+      isHoverMode,
+      hoverTopHeightVp,
+      creaseGapVp
     };
   }
 
@@ -218,7 +244,14 @@ export function deriveAdaptiveLayout(input: WindowMetricsInput): AdaptiveLayoutM
     : NAV_RAIL_COMPACT_WIDTH_VP;
   const workspaceWidthVp = Math.max(0, usableWidthVp - navRailWidthVp);
   const maxSidebar = Math.min(SIDEBAR_MAX_WIDTH_VP, Math.max(SIDEBAR_MIN_WIDTH_VP, workspaceWidthVp - DETAIL_MIN_WIDTH_VP));
-  const sidebarWidthVp = clamp(Math.round(workspaceWidthVp * 0.34), SIDEBAR_MIN_WIDTH_VP, maxSidebar);
+  let sidebarWidthVp = clamp(Math.round(workspaceWidthVp * 0.34), SIDEBAR_MIN_WIDTH_VP, maxSidebar);
+  const recommendedSidebar = foldable ? Math.round(nonNegativeFinite(foldable.recommendedSidebarWidthVp)) : 0;
+  if (recommendedSidebar > 0 && workspaceWidthVp - recommendedSidebar >= DETAIL_MIN_WIDTH_VP) {
+    const snappedSidebar = clamp(recommendedSidebar, SIDEBAR_MIN_WIDTH_VP, maxSidebar);
+    if (workspaceWidthVp - snappedSidebar >= DETAIL_MIN_WIDTH_VP) {
+      sidebarWidthVp = snappedSidebar;
+    }
+  }
   const detailWidthVp = Math.max(0, workspaceWidthVp - sidebarWidthVp);
 
   return {
@@ -232,7 +265,11 @@ export function deriveAdaptiveLayout(input: WindowMetricsInput): AdaptiveLayoutM
     usesSplitView: true,
     navRailWidthVp,
     sidebarWidthVp,
-    detailWidthVp
+    detailWidthVp,
+    foldPosture,
+    isHoverMode,
+    hoverTopHeightVp,
+    creaseGapVp
   };
 }
 

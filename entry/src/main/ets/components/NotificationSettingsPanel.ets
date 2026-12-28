@@ -4,6 +4,7 @@ import { GroupCard } from './ui/GroupCard';
 import { FormRow } from './ui/FormRow';
 import { AppButton } from './ui/AppButton';
 import { StatusBadge } from './ui/StatusBadge';
+import { LiveViewSettingsCard } from './LiveViewSettingsCard';
 import { FontSize, LineHeight, Sizes, Space, Weight } from '../common/Theme';
 import {
   localNotificationPermission,
@@ -66,7 +67,7 @@ export struct NotificationSettingsPanel {
     try {
       const granted = await requestSystemNotificationPermission();
       this.permission = granted ? '允许' : '未允许';
-      this.pushFeedback = granted ? '系统通知权限已开启' : '系统尚未允许通知，请在系统设置中为码度开启通知';
+      this.pushFeedback = granted ? '系统通知权限已开启' : '系统尚未允许通知，请在系统设置中为 T3 Code 开启通知';
     } catch (_) {
       this.pushFeedback = '请求系统通知权限失败，请在系统设置中手动开启';
       void this.refreshPermission();
@@ -162,6 +163,7 @@ export struct NotificationSettingsPanel {
               .fontSize(FontSize.callout).lineHeight(LineHeight.callout).fontColor($r('app.color.danger'))
               .padding({ left: Space.xxs, right: Space.xxs, top: Space.xs }).width('100%')
           }
+          LiveViewSettingsCard()
           GroupCard({
             title: '华为 Push Kit 后台推送',
             footnote: '推送令牌仅保存在本机并脱敏展示，不会自动回传开发者服务器。复制令牌配置到 harmony-push-bridge 并开启系统通知权限后，即可在 App 后台或关闭时收到任务提醒。'

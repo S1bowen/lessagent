@@ -675,24 +675,24 @@ export function alertCopyForKind(
   const prefix = env ? '[' + env + '] ' : '';
   if (kind === 'approval') {
     return {
-      title: '码度 · 等待审批',
+      title: 'T3 Code · 等待审批',
       body: prefix + '有一个任务等待你审批，点击查看会话。'
     };
   }
   if (kind === 'input') {
     return {
-      title: '码度 · 等待输入',
+      title: 'T3 Code · 等待输入',
       body: prefix + '有一个任务等待你回复，点击查看会话。'
     };
   }
   if (kind === 'completed') {
     return {
-      title: '码度 · 任务已完成',
+      title: 'T3 Code · 任务已完成',
       body: prefix + '一个任务已完成，点击查看会话。'
     };
   }
   return {
-    title: '码度 · 任务失败',
+    title: 'T3 Code · 任务失败',
     body: prefix + '一个任务执行失败，请打开会话查看状态。'
   };
 }

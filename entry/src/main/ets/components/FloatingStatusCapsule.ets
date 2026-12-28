@@ -1,4 +1,4 @@
-import { FontSize, LineHeight, Radius, Space, Weight } from '../common/Theme';
+import { FontSize, LineHeight, Opacity, Radius, Sizes, Space, Weight } from '../common/Theme';
 import {
   emptyFloatingCapsule,
   FloatingCapsuleModel,
@@ -286,26 +286,56 @@ export struct FloatingStatusCapsule {
               }
               Button({ type: ButtonType.Normal, stateEffect: true }) {
                 Row({ space: 5 }) {
+                  if (this.model.agents.liveCount > 0) {
+                    LoadingProgress()
+                      .width(12)
+                      .height(12)
+                      .color($r('app.color.info'))
+                      .flexShrink(0)
+                      .accessibilityLevel('no')
+                  } else {
+                    Row()
+                      .width(6)
+                      .height(6)
+                      .borderRadius(Radius.full)
+                      .backgroundColor(this.model.agents.label.includes('已完成')
+                        ? $r('app.color.success')
+                        : $r('app.color.muted_tertiary'))
+                      .flexShrink(0)
+                      .accessibilityLevel('no')
+                  }
                   Image($r('app.media.ui_subagents'))
                     .width(14)
                     .height(14)
                     .objectFit(ImageFit.Contain)
+                    .opacity(this.model.agents.liveCount > 0 ? 0.95 : 0.78)
                     .flexShrink(0)
                     .accessibilityLevel('no')
                   Text(this.model.agents.label)
                     .fontSize(FontSize.caption)
                     .lineHeight(LineHeight.caption)
-                    .fontWeight(Weight.medium)
-                    .fontColor($r('app.color.ink'))
+                    .fontWeight(this.model.agents.liveCount > 0 ? Weight.semibold : Weight.medium)
+                    .fontColor(this.model.agents.liveCount > 0 ? $r('app.color.primary_text') : $r('app.color.ink'))
                     .maxLines(1)
                 }
-                .height('100%')
+                .height(28)
+                .padding({ left: 8, right: 9 })
+                .borderRadius(Radius.full)
+                .backgroundColor(this.model.agents.liveCount > 0 ? $r('app.color.info_bg') : Color.Transparent)
+                .border({
+                  width: this.model.agents.liveCount > 0 ? Sizes.hairline : 0,
+                  color: $r('app.color.border_subtle')
+                })
                 .alignItems(VerticalAlign.Center)
               }
               .height('100%')
-              .padding({ left: 12, right: 13 })
+              .padding({ left: 6, right: 7 })
               .backgroundColor(Color.Transparent)
               .flexShrink(0)
+              .stateStyles({
+                normal: { .opacity(1) },
+                pressed: { .opacity(Opacity.pressed) }
+              })
               .accessibilityText(this.model.agents.accessibilityLabel)
               .onClick(() => this.onOpenAgents())
             }
@@ -343,10 +373,10 @@ export struct FloatingStatusCapsule {
           .borderRadius(Radius.full)
           .backgroundColor(this.isWarningOnly() ? $r('app.color.warning_bg') : $r('app.color.tab_bar_bg'))
           .border({
-            width: 1,
+            width: Sizes.hairline,
             color: this.isWarningOnly() ? $r('app.color.warning_border') : $r('app.color.border')
           })
-          .shadow({ radius: 12, color: '#24000000', offsetX: 0, offsetY: 2 })
+          .shadow({ radius: 14, color: '#26000000', offsetX: 0, offsetY: 3 })
           .clip(true)
           .flexShrink(1)
           .alignItems(VerticalAlign.Center)

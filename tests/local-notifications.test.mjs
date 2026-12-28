@@ -422,6 +422,8 @@ test('LocalNotifications service uses computeNotifyId, eventId dedupe, selective
     .replace("import { BusinessError } from '@kit.BasicServicesKit';", '')
     .replace("import { notificationManager } from '@kit.NotificationKit';", 'const notificationManager=globalThis.__notify.manager;')
     .replace("import { preferences } from '@kit.ArkData';", 'const preferences=globalThis.__notify.prefs;')
+    .replace(/import\s*\{[^}]*\}\s*from\s*'\.\/LiveViewController';/, 'const removeLiveViewEnvironment=async()=>{}; const updateLiveViewForEnvironment=async()=>{};')
+    .replace(/import\s*\{[^}]*\}\s*from\s*'\.\/FormCardSync';/, 'const removeFormCardEnvironment=async()=>{}; const syncFormCardEnvironmentStates=async()=>{};')
     .replace("'../protocol/LocalNotifications'", JSON.stringify(localNotificationsUrl));
   const localServiceUrl = data(compile(localSource));
   const localService = await import(localServiceUrl);

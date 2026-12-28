@@ -122,7 +122,7 @@ export function bootstrapForm(credential: string): string {
     '&subject_token=' + encodeURIComponent(credential.trim()) +
     '&subject_token_type=urn%3At3%3Aparams%3Aoauth%3Atoken-type%3Aenvironment-bootstrap' +
     '&requested_token_type=urn%3Aietf%3Aparams%3Aoauth%3Atoken-type%3Aaccess_token' +
-    '&client_label=LessAgent&client_device_type=mobile&client_os=HarmonyOS';
+    '&client_label=T3Code&client_device_type=mobile&client_os=HarmonyOS';
 }
 
 export function tokenRenewalForm(accessToken: string): string {

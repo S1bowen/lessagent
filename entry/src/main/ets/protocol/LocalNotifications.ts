@@ -631,6 +631,41 @@ export class ShellNotificationTracker {
   }
 }
 
+export function projectShellAwarenessStates(input: ShellNotificationInput): ThreadAwarenessState[] {
+  const projectTitles = new Map<string, string>();
+  for (let i = 0; i < input.projects.length; i += 1) {
+    const project = input.projects[i];
+    if (project.id) {
+      projectTitles.set(project.id, project.label || project.id);
+    }
+  }
+  const awarenessThreads: AwarenessThread[] = [];
+  const byId = new Map<string, AwarenessThread>();
+  for (let i = 0; i < input.threads.length; i += 1) {
+    const thread = awarenessThreadFromView(input.threads[i]);
+    if (!thread.id) continue;
+    awarenessThreads.push(thread);
+    byId.set(thread.id, thread);
+  }
+  const subagentRequests = resolvePendingSubagentRequests(awarenessThreads);
+  const projected: ThreadAwarenessState[] = [];
+  for (let i = 0; i < awarenessThreads.length; i += 1) {
+    const thread = awarenessThreads[i];
+    if (thread.archivedAt !== '' || thread.deletedAt !== '') continue;
+    if (!isListedThreadLineage(thread)) continue;
+    const state = projectThreadAwareness({
+      environmentId: input.environmentId,
+      projectTitle: projectTitles.get(thread.projectId) || '项目',
+      thread,
+      pendingSubagentRequest: subagentRequests.get(thread.id) ?? null
+    });
+    if (state !== null) {
+      projected.push(state);
+    }
+  }
+  return projected;
+}
+
 export class RunNotificationTracker {
   private statuses: Map<string, string> = new Map();
   private key(target: NotificationTarget, runId: string): string {

@@ -115,6 +115,7 @@ import { ComposerAttachmentStrip } from '../components/ComposerAttachmentStrip';
 import { ComposerMentionPopover } from '../components/ComposerMentionPopover';
 import { ThreadExtrasPanel } from '../components/ThreadExtrasPanel';
 import { FloatingStatusCapsule } from '../components/FloatingStatusCapsule';
+import { T3BrandMark } from '../components/T3BrandMark';
 import { ThreadAgentsPanel } from '../components/ThreadAgentsPanel';
 import { ThreadBackgroundWorkPanel } from '../components/ThreadBackgroundWorkPanel';
 import {
@@ -14547,14 +14548,13 @@ struct Index {
             }.width('100%').justifyContent(FlexAlign.Start).alignItems(VerticalAlign.Center)
           } else {
             Row({ space: 0 }) {
-              Text('Less').fontSize(this.usesSplitView() ? FontSize.headline : FontSize.title).fontWeight(Weight.bold).fontColor($r('app.color.ink'))
-              Text('Agent').fontSize(this.usesSplitView() ? FontSize.headline : FontSize.title).fontWeight(Weight.regular).fontColor($r('app.color.muted'))
+              T3BrandMark({ compact: this.usesSplitView(), showIconBadge: true })
             }.width('100%').justifyContent(FlexAlign.Start).alignItems(VerticalAlign.Center)
           }
         }.layoutWeight(1).constraintSize({ minHeight: Sizes.iconHit }).padding({ left: Space.xxs, right: Space.xxs })
           .backgroundColor(Color.Transparent)
           .accessibilityText((this.homeShowReconnectingHeader() || this.homeShowOfflineHeader())
-            ? (this.homeConnectionLabel() + '，管理环境') : 'LessAgent，管理环境')
+            ? (this.homeConnectionLabel() + '，管理环境') : 'T3 Code，管理环境')
           .onClick(() => this.openPanel('server'))
         if (!this.usesSplitView()) {
           this.orientationQuickButton()

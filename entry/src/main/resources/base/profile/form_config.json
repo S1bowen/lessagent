@@ -1,16 +1,20 @@
 {
   "forms": [
     {
-      "name": "LessAgentShortcuts",
+      "name": "T3CodeShortcuts",
       "displayName": "$string:shortcut_form_name",
       "description": "$string:shortcut_form_desc",
       "src": "./ets/formextension/ShortcutCard.ets",
       "uiSyntax": "arkts",
-      "isDynamic": false,
+      "isDynamic": true,
       "isDefault": true,
-      "updateEnabled": false,
+      "updateEnabled": true,
+      "updateDuration": 1,
       "defaultDimension": "2*2",
-      "supportDimensions": ["2*2"]
+      "supportDimensions": [
+        "2*2",
+        "2*4"
+      ]
     }
   ]
 }

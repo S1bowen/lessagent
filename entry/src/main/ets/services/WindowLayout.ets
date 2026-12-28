@@ -2,6 +2,12 @@ import { display, window } from '@kit.ArkUI';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { isEffectiveDarkMode, systemBarThemeForDark } from '../protocol/Settings';
 import {
+  deriveFoldableMetrics,
+  FOLD_STATUS_UNKNOWN,
+  FoldableMetrics,
+  FoldCreaseRectVp
+} from '../protocol/FoldableLayout';
+import {
   AdaptiveLayoutMetrics,
   AvoidRectPx,
   computeHorizontalCutoutInsetsPx,
@@ -17,8 +23,15 @@ import {
 let boundWindow: window.Window | undefined = undefined;
 let sizeChangeHandler: ((size: window.Size) => void) | undefined = undefined;
 let avoidAreaHandler: ((data: window.AvoidAreaOptions) => void) | undefined = undefined;
+let foldStatusHandler: ((status: display.FoldStatus) => void) | undefined = undefined;
 let currentSavedOrientation: DisplayOrientationMode = 'auto';
 let currentQuickOverride: QuickOrientationOverride = '';
+let lastFoldableMetrics: FoldableMetrics = deriveFoldableMetrics({
+  isFoldable: false,
+  foldStatus: FOLD_STATUS_UNKNOWN,
+  widthVp: 0,
+  heightVp: 0
+});
 let lastMetrics: AdaptiveLayoutMetrics = deriveAdaptiveLayout({ widthVp: 0, heightVp: 0 });
 let lastNavigationIndicatorVisible: boolean | undefined = undefined;
 let lastAppliedDarkMode: boolean | undefined = undefined;
@@ -92,8 +105,68 @@ function toAvoidRect(rect: window.Rect | undefined): AvoidRectPx | undefined {
   return { left: rect.left, top: rect.top, width: rect.width, height: rect.height };
 }
 
-function publishMetrics(metrics: AdaptiveLayoutMetrics): void {
+function readFoldableMetrics(
+  main: window.Window | undefined,
+  widthVp: number,
+  heightVp: number,
+  safeLeftVp: number,
+  safeRightVp: number,
+  statusOverride?: display.FoldStatus
+): FoldableMetrics {
+  let isFoldable = false;
+  try {
+    isFoldable = display.isFoldable();
+  } catch (_) {
+    isFoldable = false;
+  }
+
+  let foldStatus: number = FOLD_STATUS_UNKNOWN;
+  if (isFoldable) {
+    if (statusOverride !== undefined) {
+      foldStatus = Number(statusOverride);
+    } else {
+      try {
+        foldStatus = Number(display.getFoldStatus());
+      } catch (_) {
+        foldStatus = FOLD_STATUS_UNKNOWN;
+      }
+    }
+  }
+
+  const creaseRectsVp: Array<FoldCreaseRectVp> = [];
+  if (isFoldable) {
+    try {
+      const region = display.getCurrentFoldCreaseRegion();
+      const rects = region?.creaseRects;
+      if (rects && rects.length > 0) {
+        for (let i = 0; i < rects.length; i++) {
+          const rect = rects[i];
+          creaseRectsVp.push({
+            left: pxToVp(main, rect.left),
+            top: pxToVp(main, rect.top),
+            width: pxToVp(main, rect.width),
+            height: pxToVp(main, rect.height)
+          });
+        }
+      }
+    } catch (_) {}
+  }
+
+  return deriveFoldableMetrics({
+    isFoldable,
+    foldStatus,
+    widthVp,
+    heightVp,
+    creaseRectsVp,
+    safeLeftVp,
+    safeRightVp
+  });
+}
+
+function publishMetrics(metrics: AdaptiveLayoutMetrics, foldable?: FoldableMetrics): void {
   lastMetrics = metrics;
+  const resolvedFoldable = foldable !== undefined ? foldable : lastFoldableMetrics;
+  lastFoldableMetrics = resolvedFoldable;
   AppStorage.setOrCreate('t3WindowWidthVp', metrics.widthVp);
   AppStorage.setOrCreate('t3WindowHeightVp', metrics.heightVp);
   AppStorage.setOrCreate('t3SafeLeftVp', metrics.safeLeftVp);
@@ -103,6 +176,11 @@ function publishMetrics(metrics: AdaptiveLayoutMetrics): void {
   AppStorage.setOrCreate('t3UsesSplitView', metrics.usesSplitView);
   AppStorage.setOrCreate('t3NavRailWidthVp', metrics.navRailWidthVp);
   AppStorage.setOrCreate('t3SidebarWidthVp', metrics.sidebarWidthVp);
+  AppStorage.setOrCreate('t3IsFoldable', resolvedFoldable.isFoldable);
+  AppStorage.setOrCreate('t3FoldPosture', metrics.foldPosture);
+  AppStorage.setOrCreate('t3IsHoverMode', metrics.isHoverMode);
+  AppStorage.setOrCreate('t3HoverTopHeightVp', metrics.hoverTopHeightVp);
+  AppStorage.setOrCreate('t3FoldCreaseGapVp', metrics.creaseGapVp);
 }
 
 function publishOrientationState(): void {
@@ -128,7 +206,11 @@ function syncNavigationIndicatorVisibility(metrics: AdaptiveLayoutMetrics, force
   });
 }
 
-export function syncWindowLayoutMetrics(explicitSizePx?: window.Size, forceSystemBars: boolean = false): void {
+export function syncWindowLayoutMetrics(
+  explicitSizePx?: window.Size,
+  forceSystemBars: boolean = false,
+  foldStatusOverride?: display.FoldStatus
+): void {
   const main = boundWindow;
   if (!main) return;
   try {
@@ -186,24 +268,32 @@ export function syncWindowLayoutMetrics(explicitSizePx?: window.Size, forceSyste
       rightCutoutPx = insets.rightPx;
     } catch (_) {}
 
+    const widthVp = pxToVp(main, widthPx);
+    const heightVp = pxToVp(main, heightPx);
+    const safeLeftVp = pxToVp(main, leftCutoutPx);
+    const safeRightVp = pxToVp(main, rightCutoutPx);
+    const foldable = readFoldableMetrics(main, widthVp, heightVp, safeLeftVp, safeRightVp, foldStatusOverride);
     const metrics = deriveAdaptiveLayout({
-      widthVp: pxToVp(main, widthPx),
-      heightVp: pxToVp(main, heightPx),
-      safeLeftVp: pxToVp(main, leftCutoutPx),
-      safeRightVp: pxToVp(main, rightCutoutPx)
+      widthVp,
+      heightVp,
+      safeLeftVp,
+      safeRightVp,
+      foldable
     });
-    publishMetrics(metrics);
+    publishMetrics(metrics, foldable);
     syncNavigationIndicatorVisibility(metrics, forceSystemBars);
     hilog.info(
       0x0000,
       'WindowLayout',
-      'size=%{public}dx%{public}dvp safe=%{public}d/%{public}d split=%{public}s compactH=%{public}s',
+      'size=%{public}dx%{public}dvp safe=%{public}d/%{public}d split=%{public}s compactH=%{public}s fold=%{public}s hover=%{public}s',
       metrics.widthVp,
       metrics.heightVp,
       metrics.safeLeftVp,
       metrics.safeRightVp,
       String(metrics.usesSplitView),
-      String(metrics.isCompactHeight)
+      String(metrics.isCompactHeight),
+      metrics.foldPosture,
+      String(metrics.isHoverMode)
     );
   } catch (_) {
     hilog.warn(0x0000, 'WindowLayout', 'Unable to read window metrics');
@@ -213,7 +303,8 @@ export function syncWindowLayoutMetrics(explicitSizePx?: window.Size, forceSyste
 export function updateFallbackRootArea(widthVp: number, heightVp: number): void {
   if (lastMetrics.widthVp > 0 && lastMetrics.heightVp > 0) return;
   if (!Number.isFinite(widthVp) || !Number.isFinite(heightVp) || widthVp <= 0 || heightVp <= 0) return;
-  publishMetrics(deriveAdaptiveLayout({ widthVp, heightVp }));
+  const foldable = readFoldableMetrics(boundWindow, widthVp, heightVp, 0, 0);
+  publishMetrics(deriveAdaptiveLayout({ widthVp, heightVp, foldable }), foldable);
 }
 
 async function applyOrientationEnum(orientation: number): Promise<void> {
@@ -249,6 +340,16 @@ export function attachMainWindow(main: window.Window, savedOrientation: DisplayO
   try {
     main.on('avoidAreaChange', avoidAreaHandler);
   } catch (_) {}
+  try {
+    if (display.isFoldable()) {
+      foldStatusHandler = (status: display.FoldStatus): void => {
+        syncWindowLayoutMetrics(undefined, false, status);
+      };
+      display.on('foldStatusChange', foldStatusHandler);
+    }
+  } catch (_) {
+    foldStatusHandler = undefined;
+  }
 
   syncWindowLayoutMetrics();
   syncWindowAppearance(undefined, true);
@@ -265,9 +366,13 @@ export function detachMainWindow(): void {
       try { main.off('avoidAreaChange', avoidAreaHandler); } catch (_) {}
     }
   }
+  if (foldStatusHandler) {
+    try { display.off('foldStatusChange', foldStatusHandler); } catch (_) {}
+  }
   boundWindow = undefined;
   sizeChangeHandler = undefined;
   avoidAreaHandler = undefined;
+  foldStatusHandler = undefined;
   lastNavigationIndicatorVisible = undefined;
   lastAppliedDarkMode = undefined;
 }
@@ -293,4 +398,8 @@ export async function toggleQuickOrientation(): Promise<void> {
 
 export function currentAdaptiveLayout(): AdaptiveLayoutMetrics {
   return lastMetrics;
+}
+
+export function currentFoldableMetrics(): FoldableMetrics {
+  return lastFoldableMetrics;
 }

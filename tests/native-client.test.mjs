@@ -755,7 +755,7 @@ test('pairing mint uses JSON at the chosen access and permission refresh cannot 
  const options={peerLinks:true,capabilities:{peerLinks:true,peerLinkPairingCodes:true},sessionState:{authenticated:true,permissions:['access:write']}};const s=await setup(options);
  try {
   await s.client.connect('https://test','synthetic');assert.equal(await s.client.mintPeerPairingCode('read-only'),'SYNTHETIC_PEER_CODE');
-  const request=s.requests.find(r=>r.url.endsWith('/api/auth/pairing-token'));assert.equal(request.args.header['Content-Type'],'application/json');assert.equal(request.args.maxRedirects,0);assert.deepEqual(JSON.parse(request.args.extraData),{label:'LessAgent link',access:'read-only',purpose:'peer-link'});
+  const request=s.requests.find(r=>r.url.endsWith('/api/auth/pairing-token'));assert.equal(request.args.header['Content-Type'],'application/json');assert.equal(request.args.maxRedirects,0);assert.deepEqual(JSON.parse(request.args.extraData),{label:'T3 Code link',access:'read-only',purpose:'peer-link'});
   let release,calls=0;const gate=new Promise(resolve=>release=resolve);options.waitAccess=()=>++calls===1?gate:undefined;
   const old=s.client.refreshPeerAccess();await new Promise(setImmediate);options.sessionState={authenticated:true,permissions:['access:read']};await s.client.refreshPeerAccess();release();await assert.rejects(old,/权限查询已更新/);
   assert.equal(s.client.canManagePeerAccess(),false);assert.equal(s.client.canListPeerLinks(),true);
@@ -777,7 +777,7 @@ test('automatic peer code creation binds purpose=peer-link when supported, rejec
   await s.client.connect('https://test','synthetic');assert.equal(await s.client.mintPeerPairingCode('read-only'),'SYNTHETIC_PEER_CODE');
   const request=s.requests.find(r=>r.url.endsWith('/api/auth/pairing-token'));assert.equal(request.args.header['Content-Type'],'application/json');assert.equal(request.args.maxRedirects,0);
   const body=JSON.parse(request.args.extraData);
-  assert.deepEqual(body,{label:'LessAgent link',access:'read-only',purpose:'peer-link'});
+  assert.deepEqual(body,{label:'T3 Code link',access:'read-only',purpose:'peer-link'});
   assert.equal(body.bindToSessionKey,undefined);
   assert.equal(s.client.recovery,undefined);
  }finally{s.client.disconnect()}

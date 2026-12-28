@@ -15,8 +15,17 @@ import {
   notificationEventKey,
   notificationTarget,
   parseNotificationWantParameters,
+  projectShellAwarenessStates,
   sameNotificationTarget
 } from '../protocol/LocalNotifications';
+import {
+  removeLiveViewEnvironment,
+  updateLiveViewForEnvironment
+} from './LiveViewController';
+import {
+  removeFormCardEnvironment,
+  syncFormCardEnvironmentStates
+} from './FormCardSync';
 
 export type DeliveryOutcome = 'published' | 'viewing';
 
@@ -124,10 +133,14 @@ export function isViewingNotificationThread(target: NotificationTarget): boolean
 
 export function pruneObservedNotificationEnvironment(localId: string): void {
   shellTracker.pruneEnvironment(localId);
+  void removeLiveViewEnvironment(localId).catch(() => {});
+  void removeFormCardEnvironment(localId).catch(() => {});
 }
 
 export function pauseObservedNotificationEnvironment(localId: string): void {
   shellTracker.pauseEnvironment(localId);
+  void removeLiveViewEnvironment(localId).catch(() => {});
+  void syncFormCardEnvironmentStates(localId, [], false).catch(() => {});
 }
 
 export function lastObservedNotificationChangeSeq(
@@ -268,6 +281,9 @@ async function publishLocalNotification(
 }
 
 export async function observeShellNotifications(input: ShellNotificationInput): Promise<void> {
+  const projectedStates = projectShellAwarenessStates(input);
+  void updateLiveViewForEnvironment(input.localId, projectedStates).catch(() => {});
+  void syncFormCardEnvironmentStates(input.localId, projectedStates, true).catch(() => {});
   const result = shellTracker.observeEnvironment(input, Date.now());
   scheduleConfirmFlush(result.nextConfirmAtMs);
   if (result.baselined) {

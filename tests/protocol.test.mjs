@@ -22,7 +22,7 @@ test('HTTP direct URLs validated; credentials encoded as OAuth form data', () =>
   const params = new URLSearchParams(bootstrapForm('test +&中文'));
   assert.equal(params.get('subject_token'), 'test +&中文');
   assert.equal(params.get('grant_type'), 'urn:ietf:params:oauth:grant-type:token-exchange');
-  assert.equal(params.get('client_label'), 'LessAgent');
+  assert.equal(params.get('client_label'), 'T3Code');
   assert.equal(new URL(socketUrl('https://test', 'test+/=')).searchParams.get('wsTicket'), 'test+/=');
   assert.equal(new URL(socketUrl('https://test', 'test+/=')).searchParams.get('dpop'), null);
   const dpopWs = new URL(socketUrl('https://test', 'ticket-1', 'proof.jwt+/='));

@@ -806,7 +806,7 @@ export struct SettingsPanel {
             }.width('100%').padding({ top: Space.md })
           } else if (this.section === 'about') {
             Column({ space: 6 }) {
-              Text('码度（LessAgent）')
+              Text('T3 Code')
                 .fontSize(FontSize.title)
                 .lineHeight(LineHeight.title)
                 .fontWeight(Weight.bold)
@@ -825,7 +825,7 @@ export struct SettingsPanel {
             .padding({ left: Space.xxs, right: Space.xxs, top: Space.sm, bottom: Space.xs })
             .alignItems(HorizontalAlign.Start)
             GroupCard({ title: '独立与非官方声明' }) {
-              Text('码度（LessAgent）是由独立开发者维护的非官方第三方客户端，与 T3 Tools Inc.（Ping Labs）及华为技术有限公司无任何隶属、授权或背书关系。本应用仅作为兼容 T3 Code 服务端协议的第三方客户端运行，内置开源许可副本（MIT · T3 Tools Inc.）仅用于说明协议与代码参考来源。')
+              Text('T3 Code（鸿蒙原生版）是由独立开发者维护的非官方第三方客户端，与 T3 Tools Inc.（Ping Labs）及华为技术有限公司无任何隶属、授权或背书关系。本应用仅作为兼容 T3 Code 服务端协议的第三方客户端运行，内置开源许可副本（MIT · T3 Tools Inc.）仅用于说明协议与代码参考来源。')
                 .fontSize(FontSize.callout)
                 .lineHeight(LineHeight.callout)
                 .fontColor($r('app.color.muted'))
@@ -1145,11 +1145,11 @@ export struct SettingsPanel {
               .margin({ top: Space.sm })
             }
 
-            if (settingsMatch(this.query, '帮助 诊断 复制 版本 关于 许可 开源 隐私 声明 码度 LessAgent')) {
+            if (settingsMatch(this.query, '帮助 诊断 复制 版本 关于 许可 开源 隐私 声明 T3 Code 鸿蒙')) {
               this.sectionLabel('帮助与信息')
               Column() {
                 this.row('诊断', '查看并复制安全摘要', '', true, () => this.section = 'diagnostics')
-                this.row('关于', '码度（LessAgent）版本与声明', this.version, false, () => this.section = 'about')
+                this.row('关于', 'T3 Code 版本与声明', this.version, false, () => this.section = 'about')
               }.width('100%').backgroundColor($r('app.color.card')).borderRadius(Radius.card).clip(true)
             }
 
@@ -1157,7 +1157,7 @@ export struct SettingsPanel {
               !settingsMatch(this.query, '项目分组 仓库 路径 独立') && !settingsMatch(this.query, '外观 主题 浅色 深色 系统') &&
               !settingsMatch(this.query, ORIENTATION_SEARCH) &&
               !settingsMatch(this.query, CODE_APPEARANCE_SEARCH) &&
-              !settingsMatch(this.query, '帮助 诊断 复制 版本 关于 许可 开源 隐私 声明 码度 LessAgent') &&
+              !settingsMatch(this.query, '帮助 诊断 复制 版本 关于 许可 开源 隐私 声明 T3 Code 鸿蒙') &&
               !settingsMatch(this.query, '工作中 Working 会话 分组 排序') &&
               !settingsMatch(this.query, WORKTREE_STORAGE_SEARCH) &&
               !settingsMatch(this.query, SOURCE_CONTROL_SEARCH) &&

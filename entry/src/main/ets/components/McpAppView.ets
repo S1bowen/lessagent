@@ -761,7 +761,7 @@ export struct McpAppView {
 
     if (method === 'ui/initialize') {
       const hostInfo: Record<string, Object> = {};
-      hostInfo['name'] = 'LessAgent';
+      hostInfo['name'] = 'T3 Code';
       hostInfo['version'] = '1.0.0';
       const openLinksCap: Record<string, Object> = {};
       const serverToolsCap: Record<string, Object> = {};

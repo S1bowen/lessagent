@@ -2609,7 +2609,7 @@ export class T3Client implements VoiceHttpClient, ReadAloudHttpClient {
     if (!supportsPeerLinkPairingCodes(this.capabilities)) {
       throw new Error('该环境不支持自动签发专用链接配对码，请从该环境手动获取配对码后粘贴');
     }
-    const payload = buildPeerLinkPairingMintPayload(access, 'LessAgent link', true, peerPairingScopes(access));
+    const payload = buildPeerLinkPairingMintPayload(access, 'T3 Code link', true, peerPairingScopes(access));
     const result = record(await this.httpJson(this.activeBase(), '/api/auth/pairing-token', http.RequestMethod.POST,
       JSON.stringify(payload), this.saved?.token || '', true, !!this.cloud));
     if (rpc !== this.rpc) throw new Error('连接已变更，请重新获取配对码');

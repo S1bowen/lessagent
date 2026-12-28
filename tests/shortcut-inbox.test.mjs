@@ -19,16 +19,16 @@ test('the manifest advertises both static shortcuts and the real launches use th
   const appBaseStrings = JSON.parse(await read('AppScope/resources/base/element/string.json')).string;
   const appZhStrings = JSON.parse(await read('AppScope/resources/zh_CN/element/string.json')).string;
   const appEnStrings = JSON.parse(await read('AppScope/resources/en_US/element/string.json')).string;
-  assert.equal(appBaseStrings.find(item => item.name === 'app_name')?.value, '码度');
-  assert.equal(appZhStrings.find(item => item.name === 'app_name')?.value, '码度');
-  assert.equal(appEnStrings.find(item => item.name === 'app_name')?.value, 'LessAgent');
+  assert.equal(appBaseStrings.find(item => item.name === 'app_name')?.value, 'T3 Code');
+  assert.equal(appZhStrings.find(item => item.name === 'app_name')?.value, 'T3 Code');
+  assert.equal(appEnStrings.find(item => item.name === 'app_name')?.value, 'T3 Code');
   const profile = JSON.parse(await read('entry/src/main/resources/base/profile/shortcuts_config.json'));
   const strings = JSON.parse(await read('entry/src/main/resources/base/element/string.json')).string;
   const zhStrings = JSON.parse(await read('entry/src/main/resources/zh_CN/element/string.json')).string;
   const enStrings = JSON.parse(await read('entry/src/main/resources/en_US/element/string.json')).string;
-  assert.equal(strings.find(item => item.name === 'shortcut_form_name')?.value, '码度 快捷入口');
-  assert.equal(zhStrings.find(item => item.name === 'shortcut_form_name')?.value, '码度 快捷入口');
-  assert.equal(enStrings.find(item => item.name === 'shortcut_form_name')?.value, 'LessAgent Shortcuts');
+  assert.equal(strings.find(item => item.name === 'shortcut_form_name')?.value, 'T3 Code 快捷入口');
+  assert.equal(zhStrings.find(item => item.name === 'shortcut_form_name')?.value, 'T3 Code 快捷入口');
+  assert.equal(enStrings.find(item => item.name === 'shortcut_form_name')?.value, 'T3 Code Shortcuts');
   const entry = module.abilities.find(ability => ability.name === module.mainElement);
   assert.deepEqual(entry.metadata.find(item => item.name === 'ohos.ability.shortcuts'),
     { name: 'ohos.ability.shortcuts', resource: '$profile:shortcuts_config' });
@@ -84,7 +84,7 @@ test('a request expires while navigation is blocked and cannot execute later', t
   assert.equal(inbox.peekShortcut(), undefined);
 });
 
-test('the static 2×2 card offers only two foreground routes with empty binding data', async () => {
+test('the dynamic 2×2 / 2×4 card binds live status and offers only the two foreground routes', async () => {
   const module = JSON.parse(await read('entry/src/main/module.json5')).module;
   const profile = JSON.parse(await read('entry/src/main/resources/base/profile/form_config.json'));
   const extension = module.extensionAbilities.find(item => item.name === 'ShortcutFormAbility');
@@ -92,16 +92,38 @@ test('the static 2×2 card offers only two foreground routes with empty binding 
   assert.deepEqual(extension.metadata, [{ name: 'ohos.extension.form', resource: '$profile:form_config' }]);
   const [form] = profile.forms;
   assert.equal(profile.forms.length, 1);
+  assert.equal(form.name, 'T3CodeShortcuts');
   assert.equal(form.uiSyntax, 'arkts');
-  assert.equal(form.isDynamic, false);
-  assert.equal(form.updateEnabled, false);
+  assert.equal(form.isDynamic, true);
+  assert.equal(form.updateEnabled, true);
+  assert.equal(form.updateDuration, 1);
   assert.equal(form.defaultDimension, '2*2');
-  assert.deepEqual(form.supportDimensions, ['2*2']);
+  assert.deepEqual(form.supportDimensions, ['2*2', '2*4']);
   const ability = await read('entry/src/main/' + extension.srcEntry.slice(2));
-  assert.match(ability, /onAddForm\(_want: Want\): formBindingData.FormBindingData \{\s*return formBindingData.createFormBindingData\(\);/);
+  assert.match(ability, /onAddForm\(want: Want\): formBindingData\.FormBindingData/);
+  assert.match(ability, /onCastToNormalForm\(formId: string\): void/);
+  assert.match(ability, /onUpdateForm\(formId: string/);
+  assert.match(ability, /onRemoveForm\(formId: string\): void/);
+  assert.match(ability, /formProvider\.updateForm/);
   const card = await read('entry/src/main/' + form.src.slice(2));
-  assert.match(card, /app.string.app_name/);
-  assert.equal([...card.matchAll(/\.height\(44\)/g)].length, 2);
+  assert.match(card, /new LocalStorage\(\)/);
+  assert.match(card, /@Entry\(cardStorage\)/);
+  for (const prop of [
+    'runningCount',
+    'pendingCount',
+    'connectedEnvs',
+    'headline',
+    'subtitle',
+    'statusTone',
+    'primaryThreadTitle',
+    'updatedAtLabel',
+    'isWideLayout'
+  ]) {
+    assert.match(card, new RegExp(`@LocalStorageProp\\('${prop}'\\)`));
+  }
+  assert.doesNotMatch(card, /\.onAreaChange\(/);
+  assert.match(ability, /formInfo\.FormParam\.DIMENSION_KEY/);
+  assert.match(card, /app\.string\.app_name/);
   assert.deepEqual([...card.matchAll(/FormLink\(\{ action: 'router', moduleName: 'entry', abilityName: 'EntryAbility', params: \{ t3ShortcutAction: '([^']+)' \} \}\)/g)]
     .map(match => match[1]), ['new-task', 'sessions']);
   assert.doesNotMatch(card, /postCardAction|\.onClick\(|uri:|action: '(?:call|message)'/);

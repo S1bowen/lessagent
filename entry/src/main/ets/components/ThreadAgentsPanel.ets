@@ -1,6 +1,14 @@
-import { FontSize, LineHeight, Radius, Sizes, Space, Weight } from '../common/Theme';
+import { FontSize, LineHeight, Opacity, Radius, Sizes, Space, Weight } from '../common/Theme';
 import { formatWorkingDuration } from '../protocol/FloatingStatus';
 import { SubagentView } from '../protocol/R4';
+import {
+  computeSubagentOverview,
+  filterSubagentNodes,
+  SubagentFilterKind,
+  subagentFilterCount,
+  SubagentOverviewStats,
+  subagentStageSummary
+} from '../protocol/SubagentUi';
 import {
   buildSubagentTree,
   MAX_SUBAGENT_TREE_DEPTH,
@@ -9,7 +17,6 @@ import {
   SubagentTreeNode,
   SubagentTreeResult
 } from '../protocol/ThreadItems';
-import { AppButton } from './ui/AppButton';
 import { BadgeTone, StatusBadge } from './ui/StatusBadge';
 import { TopBar } from './ui/TopBar';
 
@@ -41,6 +48,8 @@ export struct ThreadAgentsPanel {
   @Prop busy: boolean = false;
   @Prop connected: boolean = false;
   @State private nowMs: number = Date.now();
+  @State private activeFilter: SubagentFilterKind = 'all';
+  @State private collapsedParentIds: string[] = [];
   private timerId: number = 0;
   private cachedSubagents: SubagentView[] | undefined = undefined;
   private cachedRawSubagents: Record<string, Object>[] | undefined = undefined;
@@ -176,6 +185,117 @@ export struct ThreadAgentsPanel {
     return parts.join(' · ');
   }
 
+  private selectFilter(filter: SubagentFilterKind): void {
+    if (this.activeFilter === filter) return;
+    try {
+      this.getUIContext().animateTo({ duration: 180, curve: Curve.EaseOut }, () => {
+        this.activeFilter = filter;
+      });
+    } catch (_) {
+      this.activeFilter = filter;
+    }
+  }
+
+  private isParentCollapsed(parentId: string): boolean {
+    return this.collapsedParentIds.includes(parentId);
+  }
+
+  private toggleCollapse(parentId: string): void {
+    const next: string[] = this.collapsedParentIds.includes(parentId)
+      ? this.collapsedParentIds.filter((id: string) => id !== parentId)
+      : this.collapsedParentIds.concat([parentId]);
+    try {
+      this.getUIContext().animateTo({ duration: 180, curve: Curve.EaseOut }, () => {
+        this.collapsedParentIds = next;
+      });
+    } catch (_) {
+      this.collapsedParentIds = next;
+    }
+  }
+
+  private canOpenNode(node: SubagentTreeNode): boolean {
+    return (node.childThreadId || node.remoteThreadId).length > 0;
+  }
+
+  private isNodeRunning(node: SubagentTreeNode): boolean {
+    return node.displayStatus === 'running' || node.displayStatus === 'pending';
+  }
+
+  private statusSemanticColor(node: SubagentTreeNode): ResourceColor {
+    if (node.pendingKind.length > 0) return $r('app.color.warning');
+    if (node.parked && node.displayStatus === 'waiting') return $r('app.color.warning');
+    if (node.displayStatus === 'running' || node.displayStatus === 'pending' || node.displayStatus === 'waiting') {
+      return $r('app.color.info');
+    }
+    if (node.displayStatus === 'completed') return $r('app.color.success');
+    if (node.displayStatus === 'failed') return $r('app.color.danger');
+    return $r('app.color.border');
+  }
+
+  private statusDotColor(node: SubagentTreeNode): ResourceColor {
+    if (node.pendingKind.length > 0) return $r('app.color.warning');
+    if (node.parked && node.displayStatus === 'waiting') return $r('app.color.warning');
+    if (node.displayStatus === 'running' || node.displayStatus === 'pending' || node.displayStatus === 'waiting') {
+      return $r('app.color.info');
+    }
+    if (node.displayStatus === 'completed') return $r('app.color.success');
+    if (node.displayStatus === 'failed') return $r('app.color.danger');
+    return $r('app.color.muted_tertiary');
+  }
+
+  private overviewHeadline(stats: SubagentOverviewStats): string {
+    if (stats.running > 0) {
+      return stats.running === 1
+        ? '1 个子 Agent 运行中'
+        : '正在并行执行 ' + String(stats.running) + ' 个子任务';
+    }
+    if (stats.attention > 0) {
+      return String(stats.attention) + ' 个子 Agent 等待处理';
+    }
+    if (stats.waiting > 0) {
+      return String(stats.waiting) + ' 个子 Agent 驻留等待';
+    }
+    if (stats.failed > 0 && stats.completed === 0) {
+      return String(stats.failed) + ' 个子 Agent 异常结束';
+    }
+    if (stats.completed > 0) {
+      return stats.completed === stats.total
+        ? '全部 ' + String(stats.completed) + ' 个子任务已完成'
+        : '已完成 ' + String(stats.completed) + ' / ' + String(stats.total) + ' 个子任务';
+    }
+    return '子 Agent 空闲待命';
+  }
+
+  private overviewAccentColor(stats: SubagentOverviewStats): ResourceColor {
+    if (stats.running > 0) return $r('app.color.info');
+    if (stats.attention > 0 || stats.waiting > 0) return $r('app.color.warning');
+    if (stats.failed > 0 && stats.completed === 0) return $r('app.color.danger');
+    if (stats.completed > 0) return $r('app.color.success');
+    return $r('app.color.muted_tertiary');
+  }
+
+  private overviewRatioLabel(stats: SubagentOverviewStats): string {
+    return String(stats.completed + stats.failed) + '/' + String(stats.total);
+  }
+
+  private filterEmptyLabel(): string {
+    if (this.activeFilter === 'active') return '当前没有进行中的子 Agent';
+    if (this.activeFilter === 'attention') return '当前没有待处理的子 Agent';
+    if (this.activeFilter === 'done') return '当前没有已结束的子 Agent';
+    return '当前轮次没有子 Agent';
+  }
+
+  private cardAccessibilityLabel(node: SubagentTreeNode): string {
+    const base = node.title + '，' + subagentStatusText(node.displayStatus);
+    if (node.pendingKind.length > 0) {
+      return base + '，' + this.pendingLabel(node.pendingKind);
+    }
+    if (this.canOpenNode(node)) {
+      return base + '，轻点打开子会话';
+    }
+    return base;
+  }
+
   private confirmStop(node: SubagentTreeNode): void {
     AlertDialog.show({
       title: node.isWorkflow ? '停止工作流？' : '停止子 Agent？',
@@ -192,138 +312,399 @@ export struct ThreadAgentsPanel {
   }
 
   @Builder
+  overviewMetric(label: string, count: number, dotColor: ResourceColor, emphasize: boolean) {
+    Row({ space: 5 }) {
+      Row()
+        .width(6)
+        .height(6)
+        .borderRadius(Radius.full)
+        .backgroundColor(dotColor)
+        .flexShrink(0)
+        .accessibilityLevel('no')
+      Text(label + ' ' + String(count))
+        .fontSize(FontSize.caption)
+        .lineHeight(LineHeight.caption)
+        .fontWeight(emphasize ? Weight.semibold : Weight.regular)
+        .fontColor(emphasize ? $r('app.color.ink') : $r('app.color.muted'))
+        .maxLines(1)
+    }
+    .alignItems(VerticalAlign.Center)
+  }
+
+  @Builder
+  overviewCard(stats: SubagentOverviewStats) {
+    Column({ space: Space.sm }) {
+      Row({ space: Space.xs }) {
+        if (stats.running > 0) {
+          LoadingProgress()
+            .width(16)
+            .height(16)
+            .color($r('app.color.info'))
+            .flexShrink(0)
+            .accessibilityLevel('no')
+        } else {
+          Row()
+            .width(8)
+            .height(8)
+            .borderRadius(Radius.full)
+            .backgroundColor(this.overviewAccentColor(stats))
+            .flexShrink(0)
+            .accessibilityLevel('no')
+        }
+        Text(this.overviewHeadline(stats))
+          .fontSize(FontSize.callout)
+          .lineHeight(LineHeight.callout)
+          .fontWeight(Weight.semibold)
+          .fontColor($r('app.color.ink'))
+          .layoutWeight(1)
+          .maxLines(1)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
+        Text(this.overviewRatioLabel(stats))
+          .fontSize(FontSize.caption)
+          .lineHeight(LineHeight.caption)
+          .fontWeight(Weight.semibold)
+          .fontColor($r('app.color.muted'))
+          .backgroundColor($r('app.color.control'))
+          .borderRadius(Radius.full)
+          .padding({ left: Space.xs, right: Space.xs, top: 2, bottom: 2 })
+          .flexShrink(0)
+      }
+      .width('100%')
+      .alignItems(VerticalAlign.Center)
+
+      Progress({
+        value: stats.completed + stats.failed,
+        total: Math.max(stats.total, 1),
+        type: ProgressType.Linear
+      })
+        .width('100%')
+        .color(this.overviewAccentColor(stats))
+        .backgroundColor($r('app.color.usage_track'))
+        .style({
+          strokeWidth: 4,
+          enableSmoothEffect: true,
+          enableScanEffect: stats.running > 0
+        })
+
+      Row({ space: Space.sm }) {
+        if (stats.running > 0) {
+          this.overviewMetric('运行', stats.running, $r('app.color.info'), true)
+        }
+        if (stats.attention > 0) {
+          this.overviewMetric('待处理', stats.attention, $r('app.color.warning'), true)
+        }
+        if (stats.waiting > 0) {
+          this.overviewMetric('等待', stats.waiting, $r('app.color.warning'), false)
+        }
+        if (stats.completed > 0) {
+          this.overviewMetric('完成', stats.completed, $r('app.color.success'), false)
+        }
+        if (stats.failed > 0) {
+          this.overviewMetric('异常', stats.failed, $r('app.color.danger'), true)
+        }
+        if (stats.running === 0 && stats.attention === 0 && stats.waiting === 0 && stats.completed === 0 && stats.failed === 0) {
+          this.overviewMetric('总计', stats.total, $r('app.color.muted_tertiary'), false)
+        }
+      }
+      .width('100%')
+      .alignItems(VerticalAlign.Center)
+    }
+    .width('100%')
+    .padding(Space.md)
+    .alignItems(HorizontalAlign.Start)
+    .backgroundColor($r('app.color.card'))
+    .borderRadius(Radius.card)
+    .border({ width: Sizes.hairline, color: $r('app.color.border_subtle') })
+  }
+
+  @Builder
+  filterPill(kind: SubagentFilterKind, label: string, count: number, showAttentionDot: boolean) {
+    Button({ type: ButtonType.Normal, stateEffect: true }) {
+      Row({ space: 5 }) {
+        if (showAttentionDot && this.activeFilter !== kind) {
+          Row()
+            .width(6)
+            .height(6)
+            .borderRadius(Radius.full)
+            .backgroundColor($r('app.color.warning'))
+            .flexShrink(0)
+            .accessibilityLevel('no')
+        }
+        Text(label)
+          .fontSize(FontSize.caption)
+          .lineHeight(LineHeight.caption)
+          .fontWeight(this.activeFilter === kind ? Weight.semibold : Weight.medium)
+          .fontColor(this.activeFilter === kind ? $r('app.color.on_prominent') : $r('app.color.ink'))
+          .maxLines(1)
+        Text(String(count))
+          .fontSize(FontSize.badge)
+          .lineHeight(LineHeight.badge)
+          .fontWeight(Weight.medium)
+          .fontColor(this.activeFilter === kind ? $r('app.color.on_prominent') : $r('app.color.muted'))
+          .opacity(this.activeFilter === kind ? 0.85 : 1)
+          .maxLines(1)
+      }
+      .alignItems(VerticalAlign.Center)
+    }
+    .height(32)
+    .padding({ left: 12, right: 12 })
+    .borderRadius(Radius.full)
+    .backgroundColor(this.activeFilter === kind ? $r('app.color.prominent') : $r('app.color.card'))
+    .border({
+      width: Sizes.hairline,
+      color: this.activeFilter === kind ? $r('app.color.prominent') : $r('app.color.border_subtle')
+    })
+    .stateStyles({
+      normal: { .opacity(1) },
+      pressed: { .opacity(Opacity.pressed) }
+    })
+    .accessibilityText(label + ' ' + String(count) + ' 项')
+    .onClick(() => this.selectFilter(kind))
+  }
+
+  @Builder
+  filterPillStrip(flat: SubagentTreeNode[]) {
+    Scroll() {
+      Row({ space: Space.xs }) {
+        this.filterPill('all', '全部', subagentFilterCount(flat, 'all'), false)
+        this.filterPill('active', '进行中', subagentFilterCount(flat, 'active'), false)
+        this.filterPill(
+          'attention',
+          '待处理',
+          subagentFilterCount(flat, 'attention'),
+          subagentFilterCount(flat, 'attention') > 0
+        )
+        this.filterPill('done', '已结束', subagentFilterCount(flat, 'done'), false)
+      }
+      .alignItems(VerticalAlign.Center)
+    }
+    .scrollable(ScrollDirection.Horizontal)
+    .scrollBar(BarState.Off)
+    .width('100%')
+  }
+
+  @Builder
   agentCard(node: SubagentTreeNode) {
     Row({ space: 0 }) {
       if (node.cappedDepth > 0) {
-        Row({ space: 4 }) {
+        Row({ space: 6 }) {
           Row()
-            .width(2)
-            .height(28)
+            .width(1.5)
+            .height(38)
             .borderRadius(1)
             .backgroundColor($r('app.color.border'))
             .accessibilityLevel('no')
-          Text('└')
-            .fontSize(FontSize.caption)
-            .fontColor($r('app.color.muted_tertiary'))
+          Row()
+            .width(6)
+            .height(6)
+            .borderRadius(Radius.full)
+            .backgroundColor(this.statusDotColor(node))
             .accessibilityLevel('no')
         }
-        .padding({ left: (node.cappedDepth - 1) * 14 + 4, right: Space.xxs })
+        .padding({ left: (node.cappedDepth - 1) * 14 + 6, right: Space.xs, top: Space.md })
         .alignItems(VerticalAlign.Center)
         .flexShrink(0)
       }
 
-      Column({ space: Space.xs }) {
-        Row({ space: Space.xs }) {
-          Text(node.title)
-            .fontSize(FontSize.body)
-            .lineHeight(LineHeight.body)
-            .fontWeight(Weight.medium)
-            .fontColor($r('app.color.ink'))
-            .layoutWeight(1)
-            .maxLines(2)
-            .textOverflow({ overflow: TextOverflow.Ellipsis })
-          if (this.elapsedLabel(node)) {
-            Text(this.elapsedLabel(node))
-              .fontSize(FontSize.caption)
-              .lineHeight(LineHeight.caption)
-              .fontColor($r('app.color.muted'))
-              .flexShrink(0)
-          }
-          StatusBadge({
-            text: subagentStatusText(node.displayStatus),
-            tone: subagentStatusTone(node.displayStatus, node.parked)
-          })
-        }.width('100%').alignItems(VerticalAlign.Center)
-
-        if (node.creationSourceLabel || node.totalDescendantCount > 0 || (node.parked && node.status === 'idle')) {
+      Column() {
+        Column({ space: Space.xs }) {
           Row({ space: Space.xs }) {
-            if (node.creationSourceLabel) {
-              StatusBadge({
-                text: '来源：' + node.creationSourceLabel,
-                tone: 'neutral'
-              })
+            if (this.isNodeRunning(node)) {
+              LoadingProgress()
+                .width(15)
+                .height(15)
+                .color($r('app.color.info'))
+                .flexShrink(0)
+                .accessibilityLevel('no')
+            } else {
+              Row()
+                .width(7)
+                .height(7)
+                .borderRadius(Radius.full)
+                .backgroundColor(this.statusDotColor(node))
+                .flexShrink(0)
+                .accessibilityLevel('no')
             }
-            if (node.totalDescendantCount > 0) {
-              StatusBadge({
-                text: node.activeDescendantCount > 0
-                  ? '子任务 ' + String(node.activeDescendantCount) + '/' + String(node.totalDescendantCount)
-                  : '含 ' + String(node.totalDescendantCount) + ' 个子任务',
-                tone: node.activeDescendantCount > 0 ? 'info' : 'neutral'
-              })
+
+            Text(node.title)
+              .fontSize(FontSize.body)
+              .lineHeight(LineHeight.body)
+              .fontWeight(Weight.medium)
+              .fontColor($r('app.color.ink'))
+              .layoutWeight(1)
+              .maxLines(2)
+              .textOverflow({ overflow: TextOverflow.Ellipsis })
+
+            if (this.elapsedLabel(node)) {
+              Text(this.elapsedLabel(node))
+                .fontSize(FontSize.badge)
+                .lineHeight(LineHeight.badge)
+                .fontWeight(Weight.medium)
+                .fontColor($r('app.color.muted'))
+                .backgroundColor($r('app.color.control'))
+                .borderRadius(Radius.full)
+                .padding({ left: 7, right: 7, top: 2, bottom: 2 })
+                .flexShrink(0)
             }
-            if (node.parked && node.status === 'idle') {
-              StatusBadge({
-                text: '已驻留待唤醒',
-                tone: 'warning'
-              })
+
+            StatusBadge({
+              text: subagentStatusText(node.displayStatus),
+              tone: subagentStatusTone(node.displayStatus, node.parked)
+            })
+
+            if (this.canOpenNode(node)) {
+              Image($r('app.media.ui_chevron_right'))
+                .width(Sizes.chevron)
+                .height(Sizes.chevron)
+                .opacity(this.connected ? 0.55 : 0.25)
+                .flexShrink(0)
+                .accessibilityLevel('no')
             }
           }
           .width('100%')
           .alignItems(VerticalAlign.Center)
-        }
 
-        if (node.remoteEnvironmentId) {
-          Text('远端环境：' + (node.remoteLabel || node.remoteEnvironmentId))
-            .fontSize(FontSize.caption)
-            .lineHeight(LineHeight.caption)
-            .fontColor($r('app.color.muted'))
-            .width('100%')
-            .maxLines(1)
-            .textOverflow({ overflow: TextOverflow.Ellipsis })
-        }
-        if (node.pendingKind) {
-          Text('子会话待处理：' + this.pendingLabel(node.pendingKind))
-            .fontSize(FontSize.caption)
-            .lineHeight(LineHeight.caption)
-            .fontColor($r('app.color.warning'))
-            .width('100%')
-        }
-        if (node.detail) {
-          Text(node.detail)
-            .fontSize(FontSize.caption)
-            .lineHeight(LineHeight.caption)
-            .fontColor($r('app.color.muted'))
-            .width('100%')
-            .maxLines(4)
-            .textOverflow({ overflow: TextOverflow.Ellipsis })
-        }
-        if (node.childThreadId || node.remoteThreadId || node.canStop) {
-          Row({ space: Space.xs }) {
-            if (node.childThreadId || node.remoteThreadId) {
-              Row() {
-                AppButton({
-                  label: '打开会话',
-                  kind: 'secondary',
-                  compact: true,
-                  fill: true,
-                  disabled: !this.connected,
-                  onTap: () => this.onOpenThread(node.childThreadId || node.remoteThreadId, node.remoteEnvironmentId, node.remoteLabel || '')
-                })
-              }.layoutWeight(1)
+          if (subagentStageSummary(node).length > 0) {
+            Text(subagentStageSummary(node))
+              .fontSize(FontSize.caption)
+              .lineHeight(LineHeight.caption)
+              .fontColor($r('app.color.muted'))
+              .width('100%')
+              .maxLines(1)
+              .textOverflow({ overflow: TextOverflow.Ellipsis })
+          }
+
+          if (node.pendingKind.length > 0) {
+            Row({ space: 6 }) {
+              Row()
+                .width(6)
+                .height(6)
+                .borderRadius(Radius.full)
+                .backgroundColor($r('app.color.warning'))
+                .flexShrink(0)
+                .accessibilityLevel('no')
+              Text('子会话待处理 · ' + this.pendingLabel(node.pendingKind))
+                .fontSize(FontSize.caption)
+                .lineHeight(LineHeight.caption)
+                .fontWeight(Weight.medium)
+                .fontColor($r('app.color.warning'))
+                .layoutWeight(1)
+                .maxLines(1)
+                .textOverflow({ overflow: TextOverflow.Ellipsis })
+              if (this.canOpenNode(node)) {
+                Text('前往')
+                  .fontSize(FontSize.badge)
+                  .lineHeight(LineHeight.badge)
+                  .fontWeight(Weight.semibold)
+                  .fontColor($r('app.color.warning'))
+                  .flexShrink(0)
+              }
             }
-            if (node.canStop) {
-              Row() {
-                AppButton({
-                  label: '停止',
-                  kind: 'danger',
-                  compact: true,
-                  fill: true,
-                  disabled: this.busy || !this.connected,
-                  onTap: () => this.confirmStop(node)
-                })
-              }.layoutWeight(1)
+            .width('100%')
+            .padding({ left: 10, right: 10, top: 6, bottom: 6 })
+            .borderRadius(Radius.tool)
+            .backgroundColor($r('app.color.warning_bg'))
+            .border({ width: Sizes.hairline, color: $r('app.color.warning_border') })
+            .alignItems(VerticalAlign.Center)
+          }
+
+          if (node.detail.length > 0) {
+            Text(node.detail)
+              .fontSize(FontSize.caption)
+              .lineHeight(LineHeight.caption)
+              .fontColor($r('app.color.muted'))
+              .width('100%')
+              .maxLines(3)
+              .textOverflow({ overflow: TextOverflow.Ellipsis })
+          }
+
+          if (node.totalDescendantCount > 0 || node.canStop) {
+            Row({ space: Space.xs }) {
+              if (node.totalDescendantCount > 0) {
+                Button({ type: ButtonType.Normal, stateEffect: true }) {
+                  Row({ space: 4 }) {
+                    Image(this.isParentCollapsed(node.id)
+                      ? $r('app.media.ui_chevron_right')
+                      : $r('app.media.ui_chevron_down'))
+                      .width(12)
+                      .height(12)
+                      .opacity(0.65)
+                      .accessibilityLevel('no')
+                    Text(this.isParentCollapsed(node.id)
+                      ? '展开 ' + String(node.totalDescendantCount) + ' 个子任务'
+                      : '收起子任务 (' + String(node.totalDescendantCount) + ')')
+                      .fontSize(FontSize.badge)
+                      .lineHeight(LineHeight.badge)
+                      .fontWeight(Weight.medium)
+                      .fontColor($r('app.color.ink'))
+                      .maxLines(1)
+                  }
+                  .alignItems(VerticalAlign.Center)
+                }
+                .height(28)
+                .padding({ left: 10, right: 10 })
+                .borderRadius(Radius.full)
+                .backgroundColor($r('app.color.control'))
+                .accessibilityText(this.isParentCollapsed(node.id) ? '展开子任务' : '收起子任务')
+                .onClick(() => this.toggleCollapse(node.id))
+              }
+
+              Blank()
+
+              if (node.canStop) {
+                Button({ type: ButtonType.Normal, stateEffect: true }) {
+                  Text('停止')
+                    .fontSize(FontSize.caption)
+                    .lineHeight(LineHeight.caption)
+                    .fontWeight(Weight.medium)
+                    .fontColor($r('app.color.danger'))
+                    .maxLines(1)
+                }
+                .height(28)
+                .padding({ left: 12, right: 12 })
+                .borderRadius(Radius.full)
+                .backgroundColor($r('app.color.danger_bg'))
+                .border({ width: Sizes.hairline, color: $r('app.color.danger_border') })
+                .enabled(!this.busy && this.connected)
+                .opacity(this.busy || !this.connected ? Opacity.disabled : 1)
+                .accessibilityText('停止 ' + node.title)
+                .onClick(() => this.confirmStop(node))
+              }
             }
-          }.width('100%').padding({ top: Space.xxs })
+            .width('100%')
+            .padding({ top: 2 })
+            .alignItems(VerticalAlign.Center)
+          }
         }
+        .width('100%')
+        .padding({ left: Space.sm + 2, right: Space.md, top: Space.sm + 2, bottom: Space.sm + 2 })
+        .alignItems(HorizontalAlign.Start)
+        .border({
+          width: { left: 3 },
+          color: { left: this.statusSemanticColor(node) }
+        })
       }
-      .padding(Space.md)
       .layoutWeight(1)
-      .alignItems(HorizontalAlign.Start)
       .backgroundColor($r('app.color.card'))
       .borderRadius(Radius.card)
       .border({
-        width: node.cappedDepth > 0 ? Sizes.hairline : 0,
-        color: $r('app.color.border')
+        width: Sizes.hairline,
+        color: node.pendingKind.length > 0 ? $r('app.color.warning_border') : $r('app.color.border_subtle')
+      })
+      .clip(true)
+      .stateStyles({
+        normal: { .opacity(1) },
+        pressed: { .opacity(this.canOpenNode(node) && this.connected ? Opacity.pressed : 1) }
+      })
+      .accessibilityText(this.cardAccessibilityLabel(node))
+      .onClick(() => {
+        if (this.canOpenNode(node) && this.connected) {
+          this.onOpenThread(
+            node.childThreadId || node.remoteThreadId,
+            node.remoteEnvironmentId,
+            node.remoteLabel || ''
+          );
+        }
       })
     }
     .width('100%')
@@ -343,7 +724,12 @@ export struct ThreadAgentsPanel {
       Scroll() {
         Column({ space: Space.sm }) {
           if (this.resolvedTree().flat.length === 0) {
-            Column() {
+            Column({ space: Space.xs }) {
+              Image($r('app.media.ui_subagents'))
+                .width(28)
+                .height(28)
+                .opacity(0.45)
+                .accessibilityLevel('no')
               Text('当前轮次没有子 Agent')
                 .fontSize(FontSize.body)
                 .lineHeight(LineHeight.body)
@@ -351,53 +737,25 @@ export struct ThreadAgentsPanel {
                 .textAlign(TextAlign.Center)
                 .width('100%')
             }
-            .padding(Space.lg)
+            .padding(Space.xl)
             .width('100%')
+            .alignItems(HorizontalAlign.Center)
             .backgroundColor($r('app.color.card'))
             .borderRadius(Radius.card)
+            .border({ width: Sizes.hairline, color: $r('app.color.border_subtle') })
           } else {
-            Row({ space: Space.xs }) {
-              StatusBadge({
-                text: '共 ' + String(this.resolvedTree().counts.total),
-                tone: 'neutral'
-              })
-              if (this.resolvedTree().counts.running > 0) {
-                StatusBadge({
-                  text: '运行中 ' + String(this.resolvedTree().counts.running),
-                  tone: 'info'
-                })
-              }
-              if (this.resolvedTree().counts.waiting > 0) {
-                StatusBadge({
-                  text: '等待中 ' + String(this.resolvedTree().counts.waiting),
-                  tone: this.resolvedTree().counts.parked > 0 ? 'warning' : 'info'
-                })
-              }
-              if (this.resolvedTree().counts.completed > 0) {
-                StatusBadge({
-                  text: '已完成 ' + String(this.resolvedTree().counts.completed),
-                  tone: 'success'
-                })
-              }
-              if (this.resolvedTree().counts.failed > 0) {
-                StatusBadge({
-                  text: '失败 ' + String(this.resolvedTree().counts.failed),
-                  tone: 'danger'
-                })
-              }
-            }
-            .width('100%')
-            .padding({ left: Space.xxs, right: Space.xxs })
-            .alignItems(VerticalAlign.Center)
+            this.overviewCard(computeSubagentOverview(this.resolvedTree().flat))
 
-            if (!this.hasActiveAgent() && this.resolvedTree().counts.parked > 0) {
+            this.filterPillStrip(this.resolvedTree().flat)
+
+            if (this.activeFilter === 'all' && !this.hasActiveAgent() && this.resolvedTree().counts.parked > 0) {
               Text('有子 Agent 处于驻留等待状态，将在后续消息或事件触发时自动唤醒。')
                 .fontSize(FontSize.caption)
                 .lineHeight(LineHeight.caption)
                 .fontColor($r('app.color.muted'))
                 .padding({ left: Space.xxs, right: Space.xxs, top: 2, bottom: 2 })
                 .width('100%')
-            } else if (!this.hasActiveAgent() && this.resolvedTree().counts.idle > 0) {
+            } else if (this.activeFilter === 'all' && !this.hasActiveAgent() && this.resolvedTree().counts.idle > 0) {
               Text('当前轮次已结束；以下子 Agent 处于空闲待命状态，未在后台运行，可随时打开查看记录。')
                 .fontSize(FontSize.caption)
                 .lineHeight(LineHeight.caption)
@@ -405,12 +763,47 @@ export struct ThreadAgentsPanel {
                 .padding({ left: Space.xxs, right: Space.xxs, top: 2, bottom: 2 })
                 .width('100%')
             }
-            ForEach(this.resolvedTree().flat, (node: SubagentTreeNode) => {
-              this.agentCard(node)
-            }, (node: SubagentTreeNode) => node.id + '|' + node.displayStatus + '|' + String(node.parked) + '|' +
-              String(node.cappedDepth) + '|' + String(node.totalDescendantCount) + '|' + node.creationSource + '|' +
-              String(node.canStop) + '|' + node.pendingKind + '|' + node.detail + '|' + node.title + '|' +
-              node.updatedAt + '|' + String(this.busy) + '|' + String(this.connected))
+
+            if (filterSubagentNodes(this.resolvedTree().flat, this.activeFilter, this.collapsedParentIds).length === 0) {
+              Column({ space: Space.sm }) {
+                Text(this.filterEmptyLabel())
+                  .fontSize(FontSize.callout)
+                  .lineHeight(LineHeight.callout)
+                  .fontColor($r('app.color.muted'))
+                  .textAlign(TextAlign.Center)
+                Button({ type: ButtonType.Normal, stateEffect: true }) {
+                  Text('查看全部')
+                    .fontSize(FontSize.caption)
+                    .lineHeight(LineHeight.caption)
+                    .fontWeight(Weight.medium)
+                    .fontColor($r('app.color.primary_text'))
+                }
+                .height(30)
+                .padding({ left: 14, right: 14 })
+                .borderRadius(Radius.full)
+                .backgroundColor($r('app.color.info_bg'))
+                .onClick(() => this.selectFilter('all'))
+              }
+              .width('100%')
+              .padding(Space.lg)
+              .alignItems(HorizontalAlign.Center)
+              .backgroundColor($r('app.color.card'))
+              .borderRadius(Radius.card)
+              .border({ width: Sizes.hairline, color: $r('app.color.border_subtle') })
+            } else {
+              ForEach(
+                filterSubagentNodes(this.resolvedTree().flat, this.activeFilter, this.collapsedParentIds),
+                (node: SubagentTreeNode) => {
+                  this.agentCard(node)
+                },
+                (node: SubagentTreeNode) => node.id + '|' + node.displayStatus + '|' + String(node.parked) + '|' +
+                  String(node.cappedDepth) + '|' + String(node.totalDescendantCount) + '|' +
+                  String(node.activeDescendantCount) + '|' + node.creationSource + '|' +
+                  String(node.canStop) + '|' + node.pendingKind + '|' + node.detail + '|' + node.title + '|' +
+                  node.updatedAt + '|' + String(this.isParentCollapsed(node.id)) + '|' +
+                  String(this.busy) + '|' + String(this.connected)
+              )
+            }
           }
         }
         .padding({ left: Space.page, right: Space.page, top: Space.xs, bottom: Space.lg })

@@ -1,4 +1,6 @@
 import { prepareLocalNotifications, acceptNotificationWant, peekNotificationTarget } from '../services/LocalNotifications';
+import { prepareLiveView, disposeLiveView } from '../services/LiveViewController';
+import { prepareFormCardSync } from '../services/FormCardSync';
 import { preparePushRegistration, disposePushRegistration } from '../services/PushRegistration';
 import { acceptIncomingShare } from '../services/ShareInbox';
 import { acceptShortcutWant } from '../services/ShortcutInbox';
@@ -135,6 +137,8 @@ export default class EntryAbility extends UIAbility {
     void prepareLocalNotifications(this.context).catch(() => {
       AppStorage.setOrCreate('t3LocalNotificationError', '通知设置读取失败');
     });
+    void prepareLiveView(this.context).catch(() => {});
+    void prepareFormCardSync(this.context).catch(() => {});
     void preparePushRegistration(this).catch(() => {});
     void prepareDrafts(this.context.filesDir);
     try {
@@ -202,6 +206,7 @@ export default class EntryAbility extends UIAbility {
   }
   onDestroy(): void {
     detachMainWindow();
+    disposeLiveView();
     disposePushRegistration();
     voiceSession.dispose();
     if (activeEntryAbility === this) activeEntryAbility = undefined;
