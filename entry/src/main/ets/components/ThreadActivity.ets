@@ -8,6 +8,7 @@ import {
 import { HtmlRenderEntry, HtmlRenderImageRequest } from '../protocol/HtmlRender';
 import { providerLogoKind } from '../protocol/ThreadRow';
 import { ThreadHtmlRenderCard } from './HtmlRenderView';
+import { ActivityCodePreview, isInlineFileCodePreview } from './ActivityCodePreview';
 import { MarkdownMediaBlock, MarkdownView } from './MarkdownView';
 import { ProviderLogo } from './ui/ProviderLogo';
 import {
@@ -17,7 +18,7 @@ import {
   viewedImageMarkdownSource
 } from '../protocol/Markdown';
 import { record, text } from '../protocol/Wire';
-import { FontSize, LineHeight, Radius, Space, Weight } from '../common/Theme';
+import { FontSize, LineHeight, Radius, Sizes, Space, Weight } from '../common/Theme';
 
 export function iconForActivityKind(kind: ActivityIcon): Resource {
   if (kind === 'cmd') return $r('app.media.ui_tool_cmd');
@@ -731,13 +732,24 @@ export struct ThreadActivity {
           .margin({ left: 7 })
           .border({ width: { left: 2 }, color: { left: $r('app.color.border') } })
         } else {
-          Column({ space: 4 }) {
+          Column({ space: 0 }) {
             Row({ space: Space.xs }) {
+              Image(iconForActivityKind(activitySummary(line).icon))
+                .width(13)
+                .height(13)
+                .objectFit(ImageFit.Contain)
+                .opacity(0.68)
+                .accessibilityLevel('no')
               Text(this.expandedHeaderTitle(line))
                 .fontSize(FontSize.caption)
                 .lineHeight(LineHeight.caption)
-                .fontFamily(line.kind === 'command_execution' || line.kind === 'file_change' ? 'monospace' : '')
-                .fontColor($r('app.color.muted'))
+                .fontWeight(Weight.medium)
+                .fontFamily(
+                  line.kind === 'command_execution' || line.kind === 'file_change' ||
+                    isInlineFileCodePreview(line.kind, this.expandedHeaderTitle(line), this.expandedBodyText(line))
+                    ? 'monospace' : ''
+                )
+                .fontColor($r('app.color.ink'))
                 .maxLines(1)
                 .textOverflow({ overflow: TextOverflow.Ellipsis })
                 .layoutWeight(1)
@@ -757,7 +769,9 @@ export struct ThreadActivity {
               }))
             }
             .width('100%')
-            .padding({ left: Space.xs, right: 2, top: 2 })
+            .padding({ left: 10, right: 6, top: 6, bottom: 6 })
+            .backgroundColor($r('app.color.group'))
+            .border({ width: { bottom: Sizes.hairline }, color: $r('app.color.border_subtle') })
             .alignItems(VerticalAlign.Center)
 
             if (this.expandedImages.length > 0) {
@@ -778,7 +792,7 @@ export struct ThreadActivity {
                     onSaveMediaToFile: this.onSaveMediaToFile
                   })
                 }, (img: MediaSourceItem, imgIdx: number) => String(imgIdx) + ':' + img.source)
-              }.width('100%').padding({ left: Space.xs, right: Space.xs, top: 2, bottom: 4 })
+              }.width('100%').padding({ left: Space.xs, right: Space.xs, top: 6, bottom: 6 })
             }
 
             if (line.kind === 'file_change' || line.kind === 'command_execution') {
@@ -793,10 +807,10 @@ export struct ThreadActivity {
                           .fontFamily('monospace')
                           .fontColor(this.diffLineColor(diffLine.tone))
                           .backgroundColor(this.diffLineBackground(diffLine.tone))
-                          .padding({ left: 6, right: 6 })
+                          .padding({ left: 8, right: 8 })
                           .copyOption(CopyOptions.LocalDevice)
                       }, (diffLine: ColoredDiffLine, idx: number) => idx + ':' + diffLine.tone + ':' + diffLine.text)
-                    }.alignItems(HorizontalAlign.Start).padding({ left: 2, right: 2, bottom: Space.xs })
+                    }.alignItems(HorizontalAlign.Start).padding({ top: 6, bottom: 6 })
                   } else {
                     Text(this.expandedBodyText(line) || '（无输出）')
                       .fontSize(FontSize.mono)
@@ -804,20 +818,25 @@ export struct ThreadActivity {
                       .fontFamily('monospace')
                       .fontColor(this.expandedBodyText(line) ? $r('app.color.ink') : $r('app.color.muted'))
                       .copyOption(CopyOptions.LocalDevice)
-                      .padding({ left: Space.xs, right: Space.xs, top: 2, bottom: Space.xs })
+                      .padding({ left: 10, right: 10, top: 8, bottom: 8 })
                   }
-                }.scrollable(ScrollDirection.Horizontal).align(Alignment.Start).width('100%')
-              }.scrollable(ScrollDirection.Vertical).constraintSize({ maxHeight: 240 }).width('100%')
+                }.scrollable(ScrollDirection.Horizontal).scrollBar(BarState.Off).align(Alignment.TopStart).width('100%')
+              }.scrollable(ScrollDirection.Vertical).constraintSize({ maxHeight: 260 }).width('100%').backgroundColor($r('app.color.screen'))
+            } else if (isInlineFileCodePreview(line.kind, this.expandedHeaderTitle(line), this.expandedBodyText(line))) {
+              ActivityCodePreview({
+                title: this.expandedHeaderTitle(line),
+                content: this.expandedBodyText(line)
+              })
             } else if (this.expandedBodyText(line) || this.expandedImages.length === 0) {
               Scroll() {
                 Text(this.expandedBodyText(line) || '（无输出）')
-                  .fontSize(FontSize.callout)
-                  .lineHeight(LineHeight.callout)
+                  .fontSize(FontSize.caption)
+                  .lineHeight(LineHeight.caption)
                   .fontColor(this.expandedBodyText(line) ? $r('app.color.ink') : $r('app.color.muted'))
                   .copyOption(CopyOptions.LocalDevice)
                   .width('100%')
-                  .padding({ left: Space.xs, right: Space.xs, top: 2, bottom: Space.xs })
-              }.scrollable(ScrollDirection.Vertical).constraintSize({ maxHeight: 240 }).width('100%')
+                  .padding({ left: 10, right: 10, top: 8, bottom: 8 })
+              }.scrollable(ScrollDirection.Vertical).constraintSize({ maxHeight: 240 }).width('100%').backgroundColor($r('app.color.screen'))
             }
 
             if (this.detail) {
@@ -825,16 +844,17 @@ export struct ThreadActivity {
                 .fontSize(FontSize.caption)
                 .lineHeight(LineHeight.caption)
                 .fontColor($r('app.color.muted'))
-                .padding({ left: Space.xs, right: Space.xs, bottom: Space.xxs })
+                .padding({ left: 10, right: 10, top: 6, bottom: 6 })
                 .width('100%')
+                .backgroundColor($r('app.color.group'))
                 .copyOption(CopyOptions.LocalDevice)
             }
           }
           .width('100%')
-          .padding({ top: 4, bottom: 4, left: 4, right: 4 })
           .backgroundColor($r('app.color.card'))
-          .borderRadius(Radius.tool)
-          .border({ width: 1, color: $r('app.color.border') })
+          .borderRadius(12)
+          .clip(true)
+          .border({ width: Sizes.hairline, color: $r('app.color.border') })
         }
       }
     }.width('100%').alignItems(HorizontalAlign.Start)
