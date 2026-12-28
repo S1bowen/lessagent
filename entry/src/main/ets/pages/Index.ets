@@ -2,6 +2,7 @@ import { peekShortcut, consumeShortcut } from '../services/ShortcutInbox';
 import { DraftDefaults, readDraftDefaults } from '../protocol/DraftDefaults';
 import { registerSharedFile } from '../services/ShareCache';
 import { AndroidDevicePanel } from '../components/AndroidDevicePanel';
+import { NativeFileDownloadCard } from '../components/ui/NativeFileDownloadCard';
 import { LengthMetrics } from '@kit.ArkUI';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import {
@@ -11158,6 +11159,31 @@ struct Index {
               Text(this.attachmentStatus).fontSize(FontSize.caption).fontColor($r('app.color.muted')).width('100%')
             }
           }.layoutWeight(1).width('100%').padding({ left: Space.page, right: Space.page, top: Space.xs, bottom: Space.md }).alignItems(HorizontalAlign.Start)
+        } else if (!((this.selectedAttachment.type === 'image' || this.attachmentMediaKind(this.selectedAttachment) === 'image') && this.attachmentPreviewUrl) &&
+          !((this.selectedAttachment.mimeType.startsWith('video/') || this.attachmentMediaKind(this.selectedAttachment) === 'video') && this.attachmentPreviewUrl) &&
+          !canSaveToPhotoGallery(
+            this.selectedAttachment.name,
+            this.selectedAttachment.mimeType,
+            this.attachmentMediaKind(this.selectedAttachment)
+          )) {
+          Column() {
+            NativeFileDownloadCard({
+              fileName: this.selectedAttachment.name,
+              mimeType: this.selectedAttachment.mimeType,
+              sizeBytes: this.selectedAttachment.sizeBytes,
+              hint: '该附件暂不支持应用内直接预览，可保存至本机“文件管理”或直接通过系统分享发送。',
+              busy: this.busy,
+              statusText: this.attachmentStatus,
+              extraActionLabel: (this.attachmentPreviewUrl && /^https?:\/\//i.test(this.attachmentPreviewUrl)) ? '复制预览链接' : '',
+              onSave: () => { void this.saveAttachment(); },
+              onShare: () => { void this.shareAttachment(); },
+              onExtraAction: () => {
+                if (this.attachmentPreviewUrl && /^https?:\/\//i.test(this.attachmentPreviewUrl)) {
+                  void this.copy(this.attachmentPreviewUrl);
+                }
+              }
+            })
+          }.layoutWeight(1).width('100%').padding({ left: Space.page, right: Space.page })
         } else {
           Scroll() {
             Column({ space: Space.sm }) {

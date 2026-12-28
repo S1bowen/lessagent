@@ -5,6 +5,7 @@ import { GroupCard } from './ui/GroupCard';
 import { AppButton } from './ui/AppButton';
 import { StatusBadge } from './ui/StatusBadge';
 import { NativeEmptyState, NativeErrorBanner, NativeLoadingSkeleton } from './ui/NativeStateView';
+import { NativeFileDownloadCard } from './ui/NativeFileDownloadCard';
 import { FontSize, LineHeight, Radius, Sizes, Space, Weight } from '../common/Theme';
 import { harmonyStrictByteDecoder, T3Client } from '../services/T3Client';
 import { ContentMatch, directEntries, fileLines, FileLine, isAudio, isDelimited, isEpub, isHtml, isImage,
@@ -1276,33 +1277,30 @@ export struct FilesPanel {
       }
       if (this.loading) {
         NativeLoadingSkeleton({ variant: 'code', label: '正在读取文件内容…' })
+      } else if (this.fileError && this.binaryFallbackFailed) {
+        NativeFileDownloadCard({
+          fileName: this.selectedPath.split('/').pop() || this.selectedPath,
+          filePath: this.selectedPath,
+          hint: '此文件为二进制格式，暂不支持直接文本预览。可保存至本机“文件管理”或直接系统分享。',
+          busy: this.mediaBusy,
+          statusText: this.actionStatus,
+          showEncodingFallback: true,
+          showRetry: true,
+          onSave: () => { void this.saveFile(); },
+          onShare: () => { void this.shareFile(); },
+          onCopyPath: () => { this.onCopy(this.selectedPath); },
+          onEncodingFallback: () => { void this.switchTextEncoding('gb18030'); },
+          onRetry: () => { void this.openFile(this.selectedPath, this.selectedMatch, this.htmlMode); }
+        })
       } else if (this.fileError) {
         Column({ space: Space.sm }) {
           NativeErrorBanner({
-            title: this.binaryFallbackFailed ? '无法以文本预览' : '无法读取文件',
+            title: '无法读取文件',
             message: this.fileError,
             actionLabel: '重试',
             onAction: () => { void this.openFile(this.selectedPath, this.selectedMatch, this.htmlMode); }
           })
-          if (this.binaryFallbackFailed) {
-            Row({ space: Space.xs }) {
-              AppButton({
-                label: '按 GB18030 尝试',
-                kind: 'secondary',
-                compact: true,
-                fill: true,
-                onTap: () => { void this.switchTextEncoding('gb18030'); }
-              })
-            }
-            .width('100%')
-            .padding(Space.sm)
-            .backgroundColor($r('app.color.card'))
-            .borderRadius(Radius.card)
-            .border({ width: Sizes.hairline, color: $r('app.color.border_subtle') })
-            Blank().layoutWeight(1)
-            this.mediaActionBar()
-          }
-        }.width('100%').layoutWeight(this.binaryFallbackFailed ? 1 : 0)
+        }.width('100%')
       } else if (isZip(this.selectedPath)) {
         Column({ space: Space.xs }) {
           if (this.zipError) {
@@ -1664,9 +1662,44 @@ export struct FilesPanel {
   build() {
     Column({ space: 0 }) {
       this.header()
-      if (this.actionStatus) {
-        Text(this.actionStatus).fontSize(FontSize.callout).fontColor($r('app.color.primary_text'))
-          .width('100%').padding({ left: Space.md, right: Space.md, bottom: Space.xs })
+      if (this.actionStatus && !(this.fileError && this.binaryFallbackFailed)) {
+        Column() {
+          Row({ space: 6 }) {
+            if (this.mediaBusy) {
+              LoadingProgress()
+                .width(13)
+                .height(13)
+                .color($r('app.color.primary_text'))
+                .accessibilityLevel('no')
+            } else {
+              Row()
+                .width(6)
+                .height(6)
+                .borderRadius(3)
+                .backgroundColor(this.actionStatus.includes('失败') ? $r('app.color.danger') : $r('app.color.info'))
+                .accessibilityLevel('no')
+            }
+            Text(this.actionStatus)
+              .fontSize(FontSize.caption)
+              .lineHeight(LineHeight.caption)
+              .fontWeight(Weight.medium)
+              .fontColor(this.actionStatus.includes('失败') ? $r('app.color.danger') : $r('app.color.ink'))
+              .maxLines(2)
+              .textOverflow({ overflow: TextOverflow.Ellipsis })
+              .layoutWeight(1)
+          }
+          .width('100%')
+          .padding({ left: 12, right: 12, top: 7, bottom: 7 })
+          .backgroundColor(this.actionStatus.includes('失败') ? $r('app.color.danger_bg') : $r('app.color.card'))
+          .borderRadius(Radius.tool)
+          .border({
+            width: Sizes.hairline,
+            color: this.actionStatus.includes('失败') ? $r('app.color.danger_border') : $r('app.color.border_subtle')
+          })
+          .alignItems(VerticalAlign.Center)
+        }
+        .width('100%')
+        .padding({ left: Space.sm, right: Space.sm, bottom: Space.xs })
       }
       if (this.selectedPath) { this.preview() } else { this.browser() }
     }.width('100%').height('100%').backgroundColor($r('app.color.group')).foregroundColor($r('app.color.ink'))
